@@ -1,10 +1,17 @@
 import { Euler, Quaternion, Scene, Vector3 } from 'three';
 import { Aircraft } from '../aircraft/Aircraft';
+import { buildAircraft } from '../aircraft/AircraftRoster';
 import { KESTREL } from '../aircraft/AircraftStats';
+import { GEAR_HEIGHT } from '../aircraft/AircraftModel';
 import { settleOnGround, type FlightAssist } from '../aircraft/FlightPhysics';
+import { onRunway } from '../exploration/Feats';
+import type { Difficulty } from '../ai/EnemyTypes';
 import { CameraManager, type CameraTarget } from '../camera/CameraManager';
+import { CombatManager, DOGFIGHT_SPAWN } from '../combat/CombatManager';
 import { Effects } from '../effects/Particles';
 import { InputManager } from '../input/InputManager';
+import { MissionManager } from '../missions/MissionManager';
+import { MISSIONS, type MissionId } from '../missions/MissionDefs';
 import { ExplorationManager } from '../exploration/ExplorationManager';
 import { buildMapCanvas } from '../exploration/MapImage';
 import type { SaveManager } from '../progression/SaveManager';
@@ -28,7 +35,6 @@ export interface EngineEvents {
   notice: { text: string; tone: 'info' | 'warn' | 'danger' };
 }
 
-const GEAR_HEIGHT = 1.7;
 const HIT_RADIUS = 3.2;
 const _fwd = new Vector3();
 const _right = new Vector3();
@@ -49,6 +55,8 @@ export class GameEngine {
   private scene = new Scene();
   private world: WorldManager;
   readonly exploration: ExplorationManager;
+  readonly combat: CombatManager;
+  readonly missions: MissionManager;
   /** Pixel chart of the archipelago for the radar and logbook. */
   readonly mapCanvas: HTMLCanvasElement;
   private wasManeuver = false;
@@ -59,13 +67,15 @@ export class GameEngine {
   private loop = new GameLoop();
   private telemetry = createTelemetry();
   private camTarget: CameraTarget;
-  private assist: FlightAssist = { autoLevel: true, sensitivity: 1 };
+  private assist: FlightAssist = { autoLevel: true, sensitivity: 1, steering: 'simple' };
   private mode: EngineMode = 'attract';
   private paused = false;
   private renderOnce = true;
   private time = 0;
   private simTime = 0;
   private respawnTimer = 0;
+  /** Seconds the pilot's manual gear choice overrides the automatic gear. */
+  private gearHold = 0;
   private lastCollision = 'none';
   private autopilotAngle = 0;
   private fpsFrames = 0;
@@ -73,10 +83,13 @@ export class GameEngine {
   private lastFrameMs = 16.7;
   private resizeObserver: ResizeObserver;
   private container: HTMLElement;
+  private saves: SaveManager;
+  private unsubSaves: () => void;
 
   constructor(canvas: HTMLCanvasElement, container: HTMLElement, settings: EngineSettings, quality: QualityLevel, saves: SaveManager) {
     const t0 = performance.now();
     this.container = container;
+    this.saves = saves;
     this.quality = quality;
     this.profile = QUALITY_PROFILES[quality];
     this.renderer = new Renderer(canvas, this.profile);
@@ -86,6 +99,12 @@ export class GameEngine {
     this.effects = new Effects(this.profile.particleBudget);
     this.scene.add(this.effects.smoke.points, this.effects.fire.points);
     this.player = new Aircraft(this.scene, KESTREL);
+    this.combat = new CombatManager(this.scene, this.world, this.effects, this.player, saves);
+    this.combat.onPlayerShotDown = () => {
+      if (this.player.alive) this.crash('shot down', false);
+    };
+    this.combat.onPlayerHurt = (amount) => this.cameras?.addShake(0.25 + amount * 0.04);
+    this.missions = new MissionManager(this.scene, this.combat, this.exploration, saves, this.effects, this.world.terrain, this.player);
     this.cameras = new CameraManager(1, (x, z) => this.world.terrain.surfaceAt(x, z));
     this.cameras.setFar(this.profile.drawDistance * 1.25);
     this.input = new InputManager(container, settings);
@@ -99,6 +118,11 @@ export class GameEngine {
       alive: true,
     };
     this.applySettings(settings);
+    this.applyLoadout();
+    // the menu fly-by shows the aircraft picked in the hangar
+    this.unsubSaves = saves.subscribe(() => {
+      if (this.mode === 'attract') this.applyLoadout();
+    });
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
     this.handleResize();
@@ -116,7 +140,9 @@ export class GameEngine {
   // --- public API ------------------------------------------------------------
   startFlight() {
     this.mode = 'flight';
+    this.missions.stop();
     this.exploration.abandonCourse();
+    this.combat.setMode('free');
     this.respawn();
     this.cameras.setMode('chase');
     this.cameras.snap();
@@ -128,6 +154,8 @@ export class GameEngine {
     this.startFlight();
     const sp = this.exploration.courseSpawn(id);
     this.player.reset(sp.x, sp.y, sp.z, sp.heading, 115);
+    // ring courses are a time trial: no hostiles
+    this.combat.setMode('off');
     this.exploration.armCourse(id);
     this.cameras.snap();
   }
@@ -137,9 +165,64 @@ export class GameEngine {
     this.startCourse(id);
   }
 
+  /** Dogfight mode: escalating enemy waves; being shot down ends the run. */
+  startDogfight(difficulty: Difficulty) {
+    this.startArena('dogfight', difficulty);
+  }
+
+  /** Survival: endless waves that keep getting stronger. */
+  startSurvival() {
+    this.startArena('survival', 'normal');
+  }
+
+  /** Scripted mission: objectives in order; a crash fails it. */
+  startMission(id: MissionId) {
+    this.mode = 'flight';
+    this.exploration.abandonCourse();
+    this.respawn();
+    const sp = MISSIONS[id].spawn;
+    this.player.reset(sp.x, sp.y, sp.z, sp.heading, sp.speed);
+    this.combat.setMode('mission');
+    this.missions.start(id);
+    this.cameras.setMode('chase');
+    this.player.setCockpitView(false);
+    this.cameras.snap();
+    this.setPaused(false);
+  }
+
+  private startArena(mode: 'dogfight' | 'survival', difficulty: Difficulty) {
+    this.mode = 'flight';
+    this.missions.stop();
+    this.exploration.abandonCourse();
+    this.respawn();
+    const sp = DOGFIGHT_SPAWN;
+    this.player.reset(sp.x, sp.y, sp.z, sp.heading, 120);
+    this.combat.setMode(mode, difficulty);
+    this.cameras.setMode('chase');
+    this.player.setCockpitView(false);
+    this.cameras.snap();
+    this.setPaused(false);
+  }
+
+  /** Selected hangar aircraft with its upgrades: airframe, flight stats and weapons. */
+  applyLoadout() {
+    const h = this.saves.profile.hangar;
+    const { stats, loadout, shape } = buildAircraft(h.selected, this.saves.upgradesFor(h.selected));
+    this.player.configure(stats, shape);
+    this.combat.rack.configure({ guns: loadout.guns, rockets: loadout.rockets, missiles: loadout.missiles }, loadout.gunDamage);
+    this.camTarget.maxSpeed = stats.maxSpeed;
+  }
+
+  /** Name of the aircraft currently flown. */
+  get aircraftName() {
+    return this.player.stats.name;
+  }
+
   enterAttract() {
     this.mode = 'attract';
+    this.missions.stop();
     this.exploration.abandonCourse();
+    this.combat.setMode('off');
     this.autopilotAngle = 2.2;
     const r = 1900;
     this.player.reset(Math.sin(this.autopilotAngle) * r, 320, Math.cos(this.autopilotAngle) * r, Math.PI / 2 - this.autopilotAngle, 120);
@@ -172,6 +255,7 @@ export class GameEngine {
 
   applySettings(s: EngineSettings) {
     this.assist.autoLevel = s.autoLevel;
+    this.assist.steering = s.steering;
     this.assist.sensitivity = clamp(s.sensitivity, 0.4, 1.6);
     this.input.applySettings(s);
     this.cameras.shakeEnabled = s.cameraShake;
@@ -184,8 +268,11 @@ export class GameEngine {
     this.renderer.gl.setAnimationLoop(null);
     this.resizeObserver.disconnect();
     document.removeEventListener('visibilitychange', this.onVisibility);
+    this.unsubSaves();
     this.input.dispose();
+    this.missions.dispose();
     this.exploration.dispose();
+    this.combat.dispose();
     this.player.dispose();
     this.effects.dispose();
     this.world.dispose();
@@ -207,10 +294,12 @@ export class GameEngine {
   }
 
   private respawn() {
+    this.applyLoadout();
     this.player.reset(SPAWN.x, SPAWN.y, SPAWN.z, SPAWN.heading, SPAWN.speed);
     this.respawnTimer = 0;
     this.lastCollision = 'none';
     this.player.setCockpitView(this.cameras.mode === 'cockpit');
+    this.combat.onPlayerRespawn();
     this.cameras.snap();
   }
 
@@ -223,6 +312,8 @@ export class GameEngine {
     this.respawnTimer = 3;
     this.lastCollision = reason;
     if (this.mode === 'flight') this.exploration.onCrash();
+    this.combat.onPlayerDown();
+    if (this.mode === 'flight') this.missions.onPlayerDown();
     if (this.mode === 'flight') this.events.emit('notice', { text: `Crashed: ${reason}`, tone: 'danger' });
   }
 
@@ -254,19 +345,30 @@ export class GameEngine {
     this.simTime += dt;
     const ac = this.player;
     if (!ac.alive) {
+      if (this.mode === 'flight') {
+        this.combat.step(dt, null);
+        this.missions.step(dt);
+        this.input.consumeOneShots();
+      }
       this.respawnTimer -= dt;
       if (this.respawnTimer <= 0) {
-        if (this.mode === 'flight') this.respawn();
-        else this.enterAttract();
+        // in Dogfight the results screen decides what happens next
+        if (this.mode === 'flight' && !this.combat.awaitingResult) this.respawn();
+        else if (this.mode === 'attract') this.enterAttract();
       }
       return;
     }
     if (this.mode === 'attract') this.autopilot();
+    else this.updateGear(dt);
     this.prevPos.copy(ac.state.position);
     ac.step(this.input.flight, this.mode === 'attract' ? { autoLevel: false, sensitivity: 1 } : this.assist, dt);
-    this.input.consumeOneShots();
     this.applyWeather(dt);
     this.resolveCollisions();
+    if (this.mode === 'flight') {
+      this.combat.step(dt, ac.alive ? this.input.combat : null);
+      this.missions.step(dt);
+    }
+    this.input.consumeOneShots();
     if (this.mode === 'flight' && ac.alive) {
       const s = ac.state;
       const p = s.position;
@@ -286,6 +388,55 @@ export class GameEngine {
       });
     }
   };
+
+  /** Landing is not part of combat arenas: the gear stays locked up there. */
+  get landingAllowed() {
+    return this.combat.mode !== 'dogfight' && this.combat.mode !== 'survival';
+  }
+
+  /**
+   * Automatic landing gear: it comes down on a slow, descending approach near the
+   * runway (or anywhere when very slow and low) and goes up after takeoff. B toggles
+   * it by hand, which overrides the automatic choice for a while.
+   */
+  private updateGear(dt: number) {
+    const s = this.player.state;
+    const st = this.player.stats;
+    const pressed = this.input.edges.gear;
+    if (!this.landingAllowed) {
+      s.gearDown = false;
+      if (pressed) this.events.emit('notice', { text: 'Gear locked up: no landing in this mode', tone: 'warn' });
+      return;
+    }
+    if (s.grounded) {
+      s.gearDown = true;
+      if (pressed) this.events.emit('notice', { text: 'Gear stays down on the ground', tone: 'info' });
+      return;
+    }
+    if (pressed) {
+      s.gearDown = !s.gearDown;
+      this.gearHold = 12;
+      this.events.emit('notice', { text: s.gearDown ? 'Gear down' : 'Gear up', tone: 'info' });
+      return;
+    }
+    if (this.gearHold > 0) {
+      this.gearHold -= dt;
+      return;
+    }
+    const p = s.position;
+    const agl = p.y - Math.max(this.world.terrain.heightAt(p.x, p.z), WORLD.seaLevel);
+    const nearRunway = onRunway(p.x, p.z, 1400);
+    if (!s.gearDown) {
+      const approach = agl < 110 && s.velocity.y < 1 && !s.boosting && ((nearRunway && s.speed < st.cornerSpeed * 1.05) || s.speed < st.stallSpeed * 1.7);
+      if (approach) {
+        s.gearDown = true;
+        this.events.emit('notice', { text: 'Gear down', tone: 'info' });
+      }
+    } else if (agl > 160 || (agl > 30 && s.velocity.y > 3) || s.boosting) {
+      s.gearDown = false;
+      this.events.emit('notice', { text: 'Gear up', tone: 'info' });
+    }
+  }
 
   /** Wind drifts the aircraft; turbulence adds smooth bumps scaled by the weather. */
   private applyWeather(dt: number) {
@@ -331,7 +482,9 @@ export class GameEngine {
         if (this.mode === 'flight') this.events.emit('notice', { text: 'Airborne', tone: 'info' });
       }
     } else if (p.y - GEAR_HEIGHT < surface) {
+      const gearOk = s.gear > 0.9;
       const gentle =
+        gearOk &&
         !onWater && s.velocity.y > -7 && _up.y > 0.9 && _fwd.y > -0.2 && s.speed < ac.stats.maxSpeed && this.world.terrain.slopeAt(p.x, p.z) < 0.12;
       if (gentle) {
         if (this.mode === 'flight') this.exploration.onTouchdown(p.x, p.z, -s.velocity.y);
@@ -342,7 +495,8 @@ export class GameEngine {
         this.lastCollision = 'landed';
         if (this.mode === 'flight') this.events.emit('notice', { text: 'Touchdown', tone: 'info' });
       } else {
-        this.crash(onWater ? 'hit the water' : 'hit terrain', onWater);
+        const bellyLanding = !gearOk && !onWater && s.velocity.y > -7 && _up.y > 0.9;
+        this.crash(onWater ? 'hit the water' : bellyLanding ? (this.landingAllowed ? 'landed with the gear up' : 'no landing in this mode') : 'hit terrain', onWater);
         return;
       }
     }
@@ -380,6 +534,9 @@ export class GameEngine {
     ct.boosting = ac.state.boosting;
     ct.alive = ac.alive;
     this.cameras.update(dt, ct, this.time);
+    this.combat.updateVisuals(alpha, dt, this.time, this.cameras.camera.position);
+    this.combat.updateHud(dt, this.cameras.camera);
+    this.missions.update(alpha, dt, this.time, this.cameras.camera.position);
     this.world.update(dt, this.time, this.cameras.camera.position, ac.renderPosition, this.effects);
     this.exploration.update(this.time, this.cameras.camera, ac.renderPosition, this.mode === 'flight' && ac.alive);
     this.effects.setScale(this.renderer.drawingBufferHeight, this.cameras.camera.fov);
@@ -426,11 +583,13 @@ export class GameEngine {
     t.gLoad = s.gLoad;
     t.stalled = s.stalled;
     t.grounded = s.grounded;
+    t.gear = s.gear;
+    t.gearLocked = this.mode === 'flight' && !this.landingAllowed;
     t.pullUp = this.player.alive && !s.grounded && s.velocity.y < -2 && t.agl < 400 && t.agl / -s.velocity.y < 4.5;
     t.boundary = s.boundary;
     t.ceiling = s.ceiling;
     t.crashed = !this.player.alive;
-    t.respawnIn = Math.max(0, this.respawnTimer);
+    t.respawnIn = this.combat.awaitingResult ? 0 : Math.max(0, this.respawnTimer);
     t.cameraMode = this.cameras.mode;
     t.fovDeg = this.cameras.camera.fov;
     const w = this.world.weather;

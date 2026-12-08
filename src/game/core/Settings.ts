@@ -13,6 +13,11 @@ export type ActionName =
   | 'boost'
   | 'barrelLeft'
   | 'barrelRight'
+  | 'fireGuns'
+  | 'fireSecondary'
+  | 'switchWeapon'
+  | 'cycleTarget'
+  | 'gear'
   | 'camera'
   | 'pause'
   | 'debug';
@@ -22,8 +27,8 @@ export type KeyBindings = Record<ActionName, string[]>;
 export const ACTION_LABELS: Record<ActionName, string> = {
   pitchUp: 'Pitch up (climb)',
   pitchDown: 'Pitch down (dive)',
-  rollLeft: 'Roll left',
-  rollRight: 'Roll right',
+  rollLeft: 'Turn / roll left',
+  rollRight: 'Turn / roll right',
   yawLeft: 'Yaw left',
   yawRight: 'Yaw right',
   throttleUp: 'Throttle up',
@@ -31,6 +36,11 @@ export const ACTION_LABELS: Record<ActionName, string> = {
   boost: 'Afterburner',
   barrelLeft: 'Barrel roll left',
   barrelRight: 'Barrel roll right',
+  fireGuns: 'Fire guns',
+  fireSecondary: 'Fire rocket / missile',
+  switchWeapon: 'Switch rocket / missile',
+  cycleTarget: 'Next target',
+  gear: 'Landing gear (auto when you approach slowly)',
   camera: 'Switch camera',
   pause: 'Pause',
   debug: 'Debug overlay',
@@ -48,6 +58,11 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   boost: ['Space'],
   barrelLeft: ['KeyQ'],
   barrelRight: ['KeyE'],
+  fireGuns: ['Mouse0', 'KeyK'],
+  fireSecondary: ['Mouse2', 'KeyL'],
+  switchWeapon: ['KeyG'],
+  cycleTarget: ['KeyT'],
+  gear: ['KeyB'],
   camera: ['KeyC'],
   pause: ['Escape', 'KeyP'],
   debug: ['F3', 'Backquote'],
@@ -60,6 +75,8 @@ export interface EngineSettings {
   invertPitch: boolean;
   sensitivity: number;
   autoLevel: boolean;
+  /** Simple: left/right turns. Full: left/right rolls (classic flight controls). */
+  steering: 'simple' | 'full';
   mouseSteer: boolean;
   touchControls: 'auto' | 'on' | 'off';
   touchLayout: 'stick-left' | 'stick-right';
@@ -75,6 +92,7 @@ export const DEFAULT_SETTINGS: EngineSettings = {
   invertPitch: false,
   sensitivity: 1,
   autoLevel: true,
+  steering: 'simple',
   mouseSteer: false,
   touchControls: 'auto',
   touchLayout: 'stick-left',
@@ -97,6 +115,9 @@ export function keyLabel(code: string): string {
     ShiftRight: 'R-Shift',
     Escape: 'Esc',
     Backquote: '`',
+    Mouse0: 'LMB',
+    Mouse1: 'MMB',
+    Mouse2: 'RMB',
   };
   return map[code] ?? code;
 }

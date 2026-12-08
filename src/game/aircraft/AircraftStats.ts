@@ -45,7 +45,7 @@ export const KESTREL: AircraftStats = {
   minSpeed: 52,
   stallSpeed: 44,
   maxSpeed: 150,
-  boostSpeed: 230,
+  boostSpeed: 310,
   acceleration: 12,
   deceleration: 18,
   pitchRate: 1.3,

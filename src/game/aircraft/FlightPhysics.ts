@@ -1,7 +1,9 @@
 import { Euler, Quaternion, Vector3 } from 'three';
-import { WORLD } from '../core/GameConfig';
+import { playAreaDistance, WORLD } from '../core/GameConfig';
 import { clamp, lerp } from '../core/math';
 import type { AircraftStats } from './AircraftStats';
+
+const _axis = { x: 0, z: 0 };
 
 /** Normalised pilot intent for one simulation step. */
 export interface FlightInput {
@@ -17,7 +19,16 @@ export interface FlightInput {
 export interface FlightAssist {
   autoLevel: boolean;
   sensitivity: number;
+  /**
+   * 'simple': left/right turns the aircraft. It banks to a fixed angle, turns, and levels
+   * out on release, so it never rolls onto its side. 'full' (default, also used by the AI):
+   * left/right sets the roll rate directly.
+   */
+  steering?: 'simple' | 'full';
 }
+
+/** Bank angle (rad) held while turning with simple steering. */
+export const SIMPLE_BANK = 0.85;
 
 export interface FlightState {
   position: Vector3;
@@ -37,6 +48,9 @@ export interface FlightState {
   maneuver: { active: boolean; dir: number; t: number; cooldown: number };
   boundary: number;
   ceiling: boolean;
+  /** Landing gear: commanded position and current extension (0 = up, 1 = down). */
+  gearDown: boolean;
+  gear: number;
   /** Smoothed control deflections for animating surfaces. */
   surfaces: { pitch: number; roll: number; yaw: number };
 }
@@ -65,6 +79,8 @@ export function createFlightState(stats: AircraftStats): FlightState {
     maneuver: { active: false, dir: 0, t: 0, cooldown: 0 },
     boundary: 0,
     ceiling: false,
+    gearDown: false,
+    gear: 0,
     surfaces: { pitch: 0, roll: 0, yaw: 0 },
   };
 }
@@ -107,14 +123,18 @@ export function stepFlight(s: FlightState, input: FlightInput, st: AircraftStats
   if (s.boosting) s.boost = Math.max(0, s.boost - st.boostDrain * dt);
   else s.boost = Math.min(st.boostCapacity, s.boost + st.boostRegen * dt);
 
+  // --- landing gear (about 2.5 s to cycle) ----------------------------------
+  s.gear = clamp(s.gear + (s.gearDown ? 1 : -1) * 0.4 * dt, 0, 1);
+
   // --- speed ------------------------------------------------------------
   let target = s.grounded ? st.maxSpeed * s.throttle : lerp(st.minSpeed, st.maxSpeed, s.throttle);
   if (s.boosting) target = st.boostSpeed;
   if (s.ceiling) target *= 0.75;
+  if (!s.grounded && s.gear > 0) target = Math.min(target, lerp(target, st.maxSpeed * 0.78, s.gear)); // gear drag
   const diff = target - s.speed;
   if (diff > 0) {
     // thrust tapers as speed approaches the target, so gravity wins on steep climbs
-    const thrust = st.acceleration * (s.boosting ? 1.8 : 1) * clamp(0.3 + diff / 45, 0.3, 1.5);
+    const thrust = st.acceleration * (s.boosting ? 3.2 : 1) * clamp(0.3 + diff / 45, 0.3, 1.5);
     s.speed += Math.min(diff, thrust * dt);
   } else {
     // drag grows with overspeed, so dives still build energy
@@ -134,7 +154,21 @@ export function stepFlight(s: FlightState, input: FlightInput, st: AircraftStats
   let tRoll = -input.roll * st.rollRate * (0.55 + 0.45 * auth);
   const tYaw = -input.yaw * st.yawRate * auth;
 
-  if (assist.autoLevel && Math.abs(input.roll) < 0.05 && !s.maneuver.active && _up.y > 0.2) {
+  const simple = assist.steering === 'simple';
+  // simple steering adds a direct heading change so turns start immediately
+  let directTurn = 0;
+  if (simple && !s.maneuver.active) {
+    if (_up.y > 0.15) {
+      // hold a bank proportional to the stick instead of rolling continuously
+      const bank = Math.atan2(-_right.y, _up.y); // + = right wing down
+      const want = input.roll * SIMPLE_BANK;
+      tRoll = -clamp((want - bank) * 4.5, -st.rollRate, st.rollRate);
+    } else {
+      // upside down (after a loop): roll the short way back to upright
+      tRoll = (_right.y >= 0 ? 1 : -1) * st.rollRate * 0.8;
+    }
+    directTurn = -input.roll * st.bankTurn * 0.75 * auth;
+  } else if (assist.autoLevel && Math.abs(input.roll) < 0.05 && !s.maneuver.active && _up.y > 0.2) {
     tRoll += -_right.y * 2.4; // ease wings back to level
   }
 
@@ -182,15 +216,15 @@ export function stepFlight(s: FlightState, input: FlightInput, st: AircraftStats
   if (!s.grounded) {
     // banking turns the aircraft: horizontal lift follows the tilted up vector
     const lateral = _up.dot(_rightFlat);
-    const yawRate = -lateral * st.bankTurn * speedAuthority(s.speed, st) * (s.maneuver.active ? 0 : 1);
+    const yawRate = -lateral * st.bankTurn * speedAuthority(s.speed, st) * (s.maneuver.active ? 0 : 1) + directTurn;
     _q.setFromAxisAngle(UP, yawRate * dt);
     s.quaternion.premultiply(_q);
 
     // boundary: gently steer back toward the archipelago
-    const dist = Math.hypot(s.position.x, s.position.z);
+    const dist = playAreaDistance(s.position.x, s.position.z, _axis);
     s.boundary = clamp((dist - WORLD.boundaryRadius) / (WORLD.hardRadius - WORLD.boundaryRadius), 0, 1);
     if (s.boundary > 0) {
-      const toCenter = Math.atan2(-s.position.x, -s.position.z);
+      const toCenter = Math.atan2(_axis.x - s.position.x, _axis.z - s.position.z);
       const heading = Math.atan2(_fwd.x, _fwd.z);
       let dh = toCenter - heading;
       while (dh > Math.PI) dh -= Math.PI * 2;
@@ -200,6 +234,12 @@ export function stepFlight(s: FlightState, input: FlightInput, st: AircraftStats
     }
   } else {
     s.boundary = 0;
+    // nose-wheel steering while taxiing
+    const steer = (simple ? input.roll : 0) + input.yaw;
+    if (steer !== 0 && s.speed > 1) {
+      _q.setFromAxisAngle(UP, -clamp(steer, -1, 1) * 0.55 * clamp(s.speed / 15, 0, 1) * clamp(40 / Math.max(s.speed, 1), 0.3, 1) * dt);
+      s.quaternion.premultiply(_q);
+    }
   }
 
   // stall: nose drops toward the ground until airspeed recovers

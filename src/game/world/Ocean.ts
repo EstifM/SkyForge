@@ -11,7 +11,7 @@ export class Ocean {
   readonly mesh: Mesh;
   private material: ShaderMaterial;
 
-  constructor(depthMap: DataTexture, terrainSize: number, extent: number, sunDir: Vector3) {
+  constructor(depthMap: DataTexture, terrainSize: number, extent: number, sunDir: Vector3, depthMap2: DataTexture, rect2: [number, number, number, number]) {
     const half = terrainSize / 2;
     this.material = new ShaderMaterial({
       uniforms: UniformsUtils.merge([
@@ -20,6 +20,8 @@ export class Ocean {
           uTime: { value: 0 },
           uStorm: { value: 0 },
           uDepthMap: { value: null },
+          uDepthMap2: { value: null },
+          uMapRect2: { value: new Vector4(...rect2) },
           uMapRect: { value: new Vector4(-half, -half, terrainSize, terrainSize) },
           uDeep: { value: new Color('#1d5fa8') },
           uMid: { value: new Color('#1f93b8') },
@@ -47,6 +49,8 @@ export class Ocean {
         uniform float uStorm;
         uniform sampler2D uDepthMap;
         uniform vec4 uMapRect;
+        uniform sampler2D uDepthMap2;
+        uniform vec4 uMapRect2;
         uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uShallow; uniform vec3 uFoam;
         uniform vec3 uHorizon; uniform vec3 uSunDir; uniform vec3 uSunColor;
         varying vec3 vWorld;
@@ -55,7 +59,9 @@ export class Ocean {
         void main() {
           vec2 uv = (vWorld.xz - uMapRect.xy) / uMapRect.zw;
           float depth = 1.0;
-          if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) depth = texture2D(uDepthMap, uv).r;
+          vec2 uv2 = (vWorld.xz - uMapRect2.xy) / uMapRect2.zw;
+          if (uv2.x > 0.0 && uv2.y > 0.0 && uv2.x < 1.0 && uv2.y < 1.0) depth = texture2D(uDepthMap2, uv2).r;
+          else if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) depth = texture2D(uDepthMap, uv).r;
           vec3 col = mix(uShallow, uMid, smoothstep(0.03, 0.22, depth));
           col = mix(col, uDeep, smoothstep(0.22, 0.75, depth));
 
@@ -95,6 +101,7 @@ export class Ocean {
       fog: true,
     });
     this.material.uniforms.uDepthMap.value = depthMap;
+    this.material.uniforms.uDepthMap2.value = depthMap2;
     this.material.uniforms.uRetroLevels = retroUniforms.uRetroLevels;
     this.material.uniforms.uDitherScale = retroUniforms.uDitherScale;
     const geo = new PlaneGeometry(extent * 2, extent * 2, 1, 1);

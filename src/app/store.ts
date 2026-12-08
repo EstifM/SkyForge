@@ -2,12 +2,14 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_BINDINGS, DEFAULT_SETTINGS, type EngineSettings } from '../game/core/Settings';
 import type { GameEngine } from '../game/core/GameEngine';
+import type { DogfightResult } from '../game/combat/CombatManager';
 import type { CourseResult } from '../game/exploration/ExplorationManager';
+import type { MissionResult } from '../game/missions/MissionManager';
 
 export type ResultView = (CourseResult & { failed?: false }) | { failed: true; courseId: string; name: string; reason: string };
 
 export type Screen = 'menu' | 'flight';
-export type Panel = null | 'settings' | 'controls' | 'challenges' | 'logbook';
+export type Panel = null | 'settings' | 'controls' | 'challenges' | 'logbook' | 'dogfight' | 'survival' | 'missions' | 'hangar';
 
 interface AppState {
   screen: Screen;
@@ -17,6 +19,10 @@ interface AppState {
   engine: GameEngine | null;
   result: ResultView | null;
   setResult: (r: ResultView | null) => void;
+  dogfightResult: DogfightResult | null;
+  setDogfightResult: (r: DogfightResult | null) => void;
+  missionResult: MissionResult | null;
+  setMissionResult: (r: MissionResult | null) => void;
   setScreen: (s: Screen) => void;
   setPaused: (p: boolean) => void;
   setPanel: (p: Panel) => void;
@@ -32,6 +38,10 @@ export const useApp = create<AppState>((set) => ({
   engine: null,
   result: null,
   setResult: (result) => set({ result }),
+  dogfightResult: null,
+  setDogfightResult: (dogfightResult) => set({ dogfightResult }),
+  missionResult: null,
+  setMissionResult: (missionResult) => set({ missionResult }),
   setScreen: (screen) => set({ screen }),
   setPaused: (paused) => set({ paused }),
   setPanel: (panel) => set({ panel }),

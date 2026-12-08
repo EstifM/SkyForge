@@ -26,11 +26,13 @@ export function WorldMarkers() {
         }
         const dist = m.dist >= 1000 ? `${(m.dist / 1000).toFixed(1)}km` : `${Math.round(m.dist)}m`;
         const text = `${m.label} · ${dist}`;
-        const key = `${m.kind}|${m.offscreen ? 1 : 0}|${text}`;
+        // keep labels on screen at the left / right edges
+        const edge = m.sx < 0.14 ? ' edge-l' : m.sx > 0.86 ? ' edge-r' : '';
+        const key = `${m.kind}|${m.offscreen ? 1 : 0}|${edge}|${text}`;
         if (cache[i] !== key) {
           cache[i] = key;
           el.style.display = '';
-          el.className = `wmarker ${m.kind}${m.offscreen ? ' off' : ''}`;
+          el.className = `wmarker ${m.kind}${m.offscreen ? ' off' : ''}${edge}`;
           el.lastElementChild!.textContent = text;
         }
         el.style.transform = `translate(${(m.sx * 100).toFixed(2)}vw, ${(m.sy * 100).toFixed(2)}vh)`;

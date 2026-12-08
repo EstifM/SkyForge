@@ -12,6 +12,7 @@ import {
 import { WORLD } from '../core/GameConfig';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { applyRetroShading } from '../rendering/RetroShading';
+import { CanyonIsland } from './CanyonIsland';
 import { FLATTEN_ZONES, ISLANDS, type IslandDef } from './IslandDefs';
 import { createNoise2D, fbm, ridged } from './Noise';
 
@@ -127,9 +128,12 @@ export class Terrain {
   readonly heights: Float32Array;
   readonly mesh: Mesh;
   readonly depthTexture: DataTexture;
+  /** High-resolution tile for Ochre Mesa and the Sunder Gorge, north of the archipelago. */
+  readonly canyon: CanyonIsland;
 
   constructor(segments: number, receiveShadow: boolean) {
     this.segments = segments;
+    this.canyon = new CanyonIsland(segments >= 320 ? 11 : segments >= 256 ? 13 : 16, receiveShadow);
     this.cell = this.size / segments;
     const n = segments + 1;
     this.heights = new Float32Array(n * n);
@@ -251,6 +255,7 @@ export class Terrain {
 
   /** Height of the rendered (triangulated) surface; matches the mesh exactly. */
   heightAt(x: number, z: number): number {
+    if (this.canyon.contains(x, z)) return this.canyon.heightAt(x, z);
     const gx = (x + this.half) / this.cell;
     const gz = (z + this.half) / this.cell;
     if (gx < 0 || gz < 0 || gx >= this.segments || gz >= this.segments) return seafloorAt(x, z);
@@ -273,7 +278,7 @@ export class Terrain {
   }
 
   slopeAt(x: number, z: number): number {
-    const e = this.cell * 0.5;
+    const e = this.canyon.contains(x, z) ? this.canyon.cell * 0.5 : this.cell * 0.5;
     const dx = (this.heightAt(x + e, z) - this.heightAt(x - e, z)) / (2 * e);
     const dz = (this.heightAt(x, z + e) - this.heightAt(x, z - e)) / (2 * e);
     return Math.hypot(dx, dz);
@@ -283,6 +288,7 @@ export class Terrain {
     this.mesh.geometry.dispose();
     (this.mesh.material as MeshLambertMaterial).dispose();
     this.depthTexture.dispose();
+    this.canyon.dispose();
   }
 }
 

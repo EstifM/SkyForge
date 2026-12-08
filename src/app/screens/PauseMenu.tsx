@@ -6,6 +6,9 @@ export function PauseMenu() {
   const setPanel = useApp((s) => s.setPanel);
   const setScreen = useApp((s) => s.setScreen);
   const courseId = engine?.exploration.activeCourseId ?? null;
+  const dogfight = engine?.combat.mode === 'dogfight' ? engine.combat.difficulty : null;
+  const survival = engine?.combat.mode === 'survival';
+  const mission = engine?.missions.def?.id ?? null;
 
   return (
     <div className="screen pause">
@@ -15,7 +18,37 @@ export function PauseMenu() {
           <button className="btn primary" autoFocus onClick={() => setPaused(false)}>
             Resume
           </button>
-          {courseId ? (
+          {mission ? (
+            <button
+              className="btn"
+              onClick={() => {
+                engine?.startMission(mission);
+                setPaused(false);
+              }}
+            >
+              Restart mission
+            </button>
+          ) : survival ? (
+            <button
+              className="btn"
+              onClick={() => {
+                engine?.startSurvival();
+                setPaused(false);
+              }}
+            >
+              Restart survival
+            </button>
+          ) : dogfight ? (
+            <button
+              className="btn"
+              onClick={() => {
+                engine?.startDogfight(dogfight);
+                setPaused(false);
+              }}
+            >
+              Restart dogfight
+            </button>
+          ) : courseId ? (
             <>
               <button
                 className="btn"

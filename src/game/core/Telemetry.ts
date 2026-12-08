@@ -18,6 +18,9 @@ export interface Telemetry {
   gLoad: number;
   stalled: boolean;
   grounded: boolean;
+  /** Landing gear extension 0..1, and whether it is locked up (no landing in this mode). */
+  gear: number;
+  gearLocked: boolean;
   pullUp: boolean;
   boundary: number; // 0-1 severity
   ceiling: boolean;
@@ -65,6 +68,8 @@ export function createTelemetry(): Telemetry {
     gLoad: 1,
     stalled: false,
     grounded: false,
+    gear: 0,
+    gearLocked: false,
     pullUp: false,
     boundary: 0,
     ceiling: false,

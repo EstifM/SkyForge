@@ -38,7 +38,7 @@ export interface Objective {
   gold: number;
 }
 
-export type MarkerKind = 'gate' | 'start' | 'poi';
+export type MarkerKind = 'gate' | 'start' | 'poi' | 'friendly';
 export interface Marker {
   kind: MarkerKind;
   label: string;
@@ -50,7 +50,14 @@ export interface Marker {
   visible: boolean;
 }
 
-export type BlipKind = 'poi' | 'poi-new' | 'gate' | 'start' | 'hostile';
+export type BlipKind = 'poi' | 'poi-new' | 'gate' | 'start' | 'hostile' | 'friendly';
+
+/** A marker another system (missions) wants drawn on screen and on the radar. */
+export interface ExtraMarker {
+  kind: 'gate' | 'friendly';
+  label: string;
+  pos: Vector3;
+}
 export interface Blip {
   x: number;
   z: number;
@@ -80,6 +87,9 @@ export class ExplorationManager {
   readonly objective: Objective = { state: 'free', courseId: '', name: '', gate: 0, total: 0, time: 0, best: null, gold: 0 };
   readonly markers: Marker[] = [];
   readonly blips: Blip[] = [];
+  /** Mission waypoints and escorts. While `quiet`, course starts and uncharted places are hidden. */
+  readonly extraMarkers: ExtraMarker[] = [];
+  quiet = false;
   readonly gates: GateField;
   private course: Course | null = null;
   private next = 0;
@@ -335,6 +345,9 @@ export class ExplorationManager {
       n++;
     };
     if (showWorldMarkers) {
+      for (const x of this.extraMarkers) add(x.kind, x.label, x.pos, true);
+    }
+    if (showWorldMarkers && !this.quiet) {
       if (this.course) {
         const g = this.course.gates[this.next];
         add('gate', this.next === 0 ? 'START' : this.next === this.course.gates.length - 1 ? 'FINISH' : `${this.next + 1}/${this.course.gates.length}`, g.pos, true);
@@ -356,11 +369,13 @@ export class ExplorationManager {
   private updateBlips() {
     const b = this.blips;
     b.length = 0;
+    for (const x of this.extraMarkers) b.push({ x: x.pos.x, z: x.pos.z, kind: x.kind === 'friendly' ? 'friendly' : 'gate' });
     for (const poi of this.pois) {
       const found = this.saves.hasDiscovered(poi.id);
       if (poi.hidden && !found) continue;
       b.push({ x: poi.x, z: poi.z, kind: poi.id === 'ironreef' ? 'hostile' : found ? 'poi' : 'poi-new' });
     }
+    if (this.quiet) return;
     if (this.course) {
       const c = this.course;
       for (let i = this.next; i < Math.min(c.gates.length, this.next + 3); i++) b.push({ x: c.gates[i].pos.x, z: c.gates[i].pos.z, kind: i === this.next ? 'gate' : 'start' });

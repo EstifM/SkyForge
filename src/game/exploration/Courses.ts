@@ -1,3 +1,4 @@
+import { CANYON_PATHS, samplePath } from '../world/CanyonIsland';
 import { LANDMARKS } from '../world/IslandDefs';
 import type { Medal } from '../progression/SaveManager';
 
@@ -28,6 +29,22 @@ export interface CourseDef {
 
 const arch = LANDMARKS.arch;
 const archN: [number, number] = [Math.sin(arch.rotation), Math.cos(arch.rotation)];
+
+/** Gates every ~550 m down the middle of the Sunder Gorge, west to east, below the rim. */
+function gorgeGates(): GateDef[] {
+  const pts = samplePath(CANYON_PATHS[0].points);
+  const gates: GateDef[] = [];
+  let run = 0;
+  let next = 250;
+  for (let i = 1; i < pts.length; i++) {
+    run += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (run >= next) {
+      gates.push({ x: pts[i][0], y: 100 + 28 * Math.sin(gates.length * 1.3), z: pts[i][1] });
+      next += 550;
+    }
+  }
+  return gates;
+}
 
 export const COURSES: CourseDef[] = [
   {
@@ -82,6 +99,14 @@ export const COURSES: CourseDef[] = [
       { x: 0, y: 720, z: -80 },
       { x: -350, y: 560, z: 380 },
     ],
+  },
+  {
+    id: 'sunder_run',
+    name: 'Sunder Gorge Run',
+    difficulty: 'hard',
+    blurb: 'Far to the north: race the full length of the canyon through Ochre Mesa, below the rim.',
+    radius: 22,
+    gates: gorgeGates(),
   },
 ];
 

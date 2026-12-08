@@ -61,6 +61,25 @@ export const WORLD = {
   seaLevel: 0,
 } as const;
 
+/**
+ * The play area is a capsule: everything within boundaryRadius of the line from the
+ * archipelago centre north to Ochre Mesa. Returns the distance from that line and the
+ * nearest point on it (used to steer aircraft back inside).
+ */
+export const PLAY_AXIS = { ax: 0, az: 0, bx: 0, bz: -6100 } as const;
+export function playAreaDistance(x: number, z: number, out?: { x: number; z: number }): number {
+  const dx = PLAY_AXIS.bx - PLAY_AXIS.ax;
+  const dz = PLAY_AXIS.bz - PLAY_AXIS.az;
+  const t = Math.min(1, Math.max(0, ((x - PLAY_AXIS.ax) * dx + (z - PLAY_AXIS.az) * dz) / (dx * dx + dz * dz)));
+  const px = PLAY_AXIS.ax + dx * t;
+  const pz = PLAY_AXIS.az + dz * t;
+  if (out) {
+    out.x = px;
+    out.z = pz;
+  }
+  return Math.hypot(x - px, z - pz);
+}
+
 export const SIM_HZ = 60;
 export const SIM_DT = 1 / SIM_HZ;
 

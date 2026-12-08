@@ -193,6 +193,8 @@ export function HUD() {
       setText('agl', `AGL ${Math.max(0, Math.round(t.agl))}`);
       setText('vs', `V/S ${t.verticalSpeed >= 0 ? '+' : ''}${Math.round(t.verticalSpeed)}`);
       setText('g', `${t.gLoad.toFixed(1)}G`);
+      setText('gear', t.gearLocked ? 'GEAR LOCKED' : t.gear >= 0.99 ? 'GEAR DOWN' : t.gear > 0.01 ? 'GEAR ···' : 'GEAR UP');
+      setFlag('gear', 'down', t.gear >= 0.99);
       setText('thr', `THR ${Math.round(t.throttle * 100)}%`);
       setText('hdg', String(Math.round(t.heading) % 360).padStart(3, '0'));
       setText('cam', CAMERA_LABEL[t.cameraMode]);
@@ -257,6 +259,7 @@ export function HUD() {
         <div className="sub mono" ref={reg('agl')} />
         <div className="sub mono" ref={reg('vs')} />
         <div className="sub mono" ref={reg('g')} />
+        <div className="sub mono gear-ind" ref={reg('gear')} />
       </div>
 
       <div className="hud-bottom-left">

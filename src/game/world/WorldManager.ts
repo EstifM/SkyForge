@@ -63,7 +63,7 @@ export class WorldManager {
 
     this.terrain = new Terrain(profile.terrainSegments, profile.shadows);
     this.sky = new Sky(profile.drawDistance * 1.2, SUN_DIR);
-    this.ocean = new Ocean(this.terrain.depthTexture, this.terrain.size, profile.drawDistance * 1.3, SUN_DIR);
+    this.ocean = new Ocean(this.terrain.depthTexture, this.terrain.size, profile.drawDistance * 1.3, SUN_DIR, this.terrain.canyon.depthTexture, this.terrain.canyon.depthRect);
     this.clouds = new Clouds(profile.cloudCount);
     this.vegetation = new Vegetation(this.terrain, profile.treeCount, profile.shadows);
     this.structures = new Structures(this.terrain, this.colliders, profile.shadows);
@@ -71,7 +71,7 @@ export class WorldManager {
     this.landmarks = new Landmarks(this.terrain, this.colliders, this.floating, profile.shadows);
     this.ambient = new Ambient(scene, profile.treeCount > 1500 ? 1 : 0.6);
 
-    scene.add(this.sky.mesh, this.terrain.mesh, this.ocean.mesh, ...this.clouds.meshes, this.structures.group, this.floating.group, this.landmarks.group);
+    scene.add(this.sky.mesh, this.terrain.mesh, this.terrain.canyon.group, this.ocean.mesh, ...this.clouds.meshes, this.structures.group, this.floating.group, this.landmarks.group);
     this.weather = new WeatherSystem({
       scene,
       fog,

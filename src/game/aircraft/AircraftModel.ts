@@ -234,9 +234,12 @@ export interface AircraftParts {
   stabs: Group[];
   canards: Group[];
   flaperons: Group[];
-  afterburner: Mesh;
+  /** One flame per engine. */
+  afterburners: Mesh[];
   afterburnerMat: ShaderMaterial;
-  nozzleGlow: Mesh;
+  nozzleGlows: Mesh[];
+  /** Landing-gear legs: [nose, left main, right main]. Animated by Aircraft from FlightState.gear. */
+  gear: Group[];
   strobe: Mesh;
   canopy: Mesh;
   outline: Mesh;
@@ -245,8 +248,67 @@ export interface AircraftParts {
   materials: Material[];
 }
 
-/** Builds the SF-1 Kestrel: low-poly, pixel-art liveried, outlined. Nose points to -Z. */
+/**
+ * Planform description of an airframe. Points are (x = span, y = forward) in metres;
+ * the builder mirrors them for the left side.
+ */
+export interface AirframeShape {
+  name: string;
+  /** Uniform scale applied to the whole model. */
+  scale: number;
+  /** Fuselage length multiplier. */
+  length: number;
+  wing: [number, number][];
+  fin: [number, number][];
+  /** 2 = canted twin fins, 1 = single centre fin. */
+  fins: 1 | 2;
+  finCant: number;
+  stab: [number, number][];
+  canards: boolean;
+  intakes: boolean;
+  /** Number of engines (twin engines get two nozzles and flames side by side). */
+  engines?: 1 | 2;
+  /** Fuselage width multiplier. */
+  width?: number;
+}
+
+/** Distance from the aircraft origin to the ground when the gear is down (metres, world scale). */
+export const GEAR_HEIGHT = 1.7;
+
+export const KESTREL_SHAPE: AirframeShape = {
+  name: 'kestrel',
+  scale: 1,
+  length: 1,
+  wing: [
+    [0.6, 1.5],
+    [5.6, -2.7],
+    [5.9, -3.9],
+    [0.6, -4.6],
+  ],
+  fin: [
+    [-2.3, 0],
+    [-4.7, 2.9],
+    [-6.1, 2.9],
+    [-6.5, 0],
+  ],
+  fins: 2,
+  finCant: 0.26,
+  stab: [
+    [0.5, -4.7],
+    [3.1, -6.0],
+    [3.1, -6.9],
+    [0.5, -7.0],
+  ],
+  canards: true,
+  intakes: true,
+};
+
+/** Builds an airframe: low-poly, pixel-art liveried, outlined. Nose points to -Z. */
 export function buildKestrel(livery: Livery): AircraftParts {
+  return buildAirframe(livery, KESTREL_SHAPE);
+}
+
+export function buildAirframe(livery: Livery, shape: AirframeShape): AircraftParts {
   const atlas = toPixelTexture(paintAtlas(livery));
   const bodyMat = applyRetroShading(new MeshPhongMaterial({ map: atlas, flatShading: true, shininess: 35, specular: new Color('#3a3a3a') }));
   const canopyMat = applyRetroShading(
@@ -255,7 +317,7 @@ export function buildKestrel(livery: Livery): AircraftParts {
   const metalMat = applyRetroShading(new MeshPhongMaterial({ color: '#3b3f47', flatShading: true, shininess: 60 }));
 
   const root = new Group();
-  root.name = 'kestrel';
+  root.name = shape.name;
 
   // --- static body ---------------------------------------------------------
   const fuselage = new LatheGeometry(
@@ -273,7 +335,9 @@ export function buildKestrel(livery: Livery): AircraftParts {
   );
   fuselage.rotateX(Math.PI / 2);
   fuselage.rotateZ(Math.PI / 8); // flat top facet
-  fuselage.scale(1, 0.8, 1);
+  const width = shape.width ?? 1;
+  const engines = shape.engines ?? 1;
+  fuselage.scale(width, 0.8, shape.length);
 
   const intakeL = new BoxGeometry(0.7, 0.9, 3.8);
   intakeL.translate(-1.05, -0.15, -0.3);
@@ -282,53 +346,84 @@ export function buildKestrel(livery: Livery): AircraftParts {
   const spine = new BoxGeometry(0.7, 0.45, 6);
   spine.translate(0, 0.72, 1.8);
 
-  const wingPts: [number, number][] = [
-    [0.6, 1.5],
-    [5.6, -2.7],
-    [5.9, -3.9],
-    [0.6, -4.6],
-  ];
+  const wingPts = shape.wing;
   const wingR = planform(wingPts, 0.2);
   const wingL = planform(mirrorPts(wingPts), 0.2);
   wingR.translate(0, -0.12, 0);
   wingL.translate(0, -0.12, 0);
 
-  const finPts: [number, number][] = [
-    [-2.3, 0],
-    [-4.7, 2.9],
-    [-6.1, 2.9],
-    [-6.5, 0],
-  ];
   const fins: BufferGeometry[] = [];
-  for (const sgn of [-1, 1]) {
-    const fin = finShape(finPts, 0.16);
-    fin.rotateZ(-sgn * 0.26);
+  for (const sgn of shape.fins === 2 ? [-1, 1] : [0]) {
+    const fin = finShape(shape.fin, 0.16);
+    fin.rotateZ(-sgn * shape.finCant);
     fin.translate(sgn * 0.62, 0.45, 0);
     fins.push(fin);
   }
 
-  const bodyParts = [fuselage, intakeL, intakeR, spine, wingR, wingL, ...fins];
+  const bodyParts = [fuselage, ...(shape.intakes ? [intakeL, intakeR] : []), spine, wingR, wingL, ...fins];
   const body = new Mesh(mergeGeometries(bodyParts.map(projectUVs))!, bodyMat);
   root.add(body);
 
   // canopy
   const canopyGeo = new SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2);
   canopyGeo.scale(0.56, 0.62, 1.75);
-  canopyGeo.translate(0, 0.62, -3.3);
+  canopyGeo.translate(0, 0.62, -3.3 * shape.length);
   const canopy = new Mesh(canopyGeo, canopyMat);
   root.add(canopy);
 
-  // nozzle + glow
-  const nozzleGeo = new CylinderGeometry(0.6, 0.5, 0.9, 8, 1, true);
-  nozzleGeo.rotateX(Math.PI / 2);
-  nozzleGeo.translate(0, 0, 7.25);
-  const nozzle = new Mesh(nozzleGeo, metalMat);
-  nozzle.material.side = DoubleSide;
-  root.add(nozzle);
+  // nozzles + glow (one centred engine, or two side by side)
+  const engineX = engines === 2 ? [-0.62 * width, 0.62 * width] : [0];
+  const nozzleR = engines === 2 ? 0.46 : 0.6;
+  const nozzleGeos: BufferGeometry[] = [];
   const glowMat = new MeshBasicMaterial({ color: '#ffb35a' });
-  const nozzleGlow = new Mesh(new CircleGeometry(0.48, 8), glowMat);
-  nozzleGlow.position.set(0, 0, 7.15);
-  root.add(nozzleGlow);
+  const nozzleGlows: Mesh[] = [];
+  metalMat.side = DoubleSide;
+  for (const ex of engineX) {
+    const ng = new CylinderGeometry(nozzleR, nozzleR * 0.84, 0.9, 8, 1, true);
+    ng.rotateX(Math.PI / 2);
+    ng.translate(ex, 0, 7.25 * shape.length);
+    nozzleGeos.push(ng);
+    root.add(new Mesh(ng, metalMat));
+    const glow = new Mesh(new CircleGeometry(nozzleR * 0.8, 8), glowMat);
+    glow.position.set(ex, 0, 7.15 * shape.length);
+    root.add(glow);
+    nozzleGlows.push(glow);
+  }
+  if (engines === 2) {
+    // engine fairing between the two nozzles
+    const fairing = new BoxGeometry(0.5 * width, 0.5, 1.6);
+    fairing.translate(0, -0.05, 6.55 * shape.length);
+    root.add(new Mesh(projectUVs(fairing), bodyMat));
+  }
+
+  // --- landing gear (built extended; Aircraft folds it) ------------------------
+  const wheelMat = applyRetroShading(new MeshPhongMaterial({ color: '#1d2026', flatShading: true, shininess: 10 }));
+  const legH = GEAR_HEIGHT / shape.scale;
+  const makeLeg = (x: number, y: number, z: number, twin: boolean) => {
+    const g = new Group();
+    g.position.set(x, y, z);
+    const wheelY = -(legH + y) + 0.22; // wheel bottom touches the ground at -legH
+    const strut = new Mesh(new CylinderGeometry(0.07, 0.07, -wheelY, 6), metalMat);
+    strut.position.y = wheelY / 2;
+    g.add(strut);
+    const wheelGeo = new CylinderGeometry(0.22, 0.22, 0.16, 8);
+    wheelGeo.rotateZ(Math.PI / 2);
+    for (const wx of twin ? [-0.13, 0.13] : [0]) {
+      const w = new Mesh(wheelGeo, wheelMat);
+      w.position.set(wx, wheelY, 0);
+      g.add(w);
+    }
+    const door = new Mesh(new BoxGeometry(0.05, 0.6, 0.7), bodyMat);
+    door.position.set(0.12, -0.3, 0);
+    g.add(door);
+    root.add(g);
+    return g;
+  };
+  const gear = [
+    makeLeg(0, -0.62, -4.1 * shape.length, true),
+    makeLeg(-1.25 * width, -0.38, 0.9 * shape.length, false),
+    makeLeg(1.25 * width, -0.38, 0.9 * shape.length, false),
+  ];
 
   // --- animated surfaces -----------------------------------------------------
   const makePivot = (geo: BufferGeometry, pivot: Vector3) => {
@@ -347,12 +442,7 @@ export function buildKestrel(livery: Livery): AircraftParts {
     return out;
   }
 
-  const stabPts: [number, number][] = [
-    [0.5, -4.7],
-    [3.1, -6.0],
-    [3.1, -6.9],
-    [0.5, -7.0],
-  ];
+  const stabPts = shape.stab;
   const stabs = [
     makePivot(planform(mirrorPts(stabPts), 0.14), new Vector3(-0.5, 0, 5.4)),
     makePivot(planform(stabPts, 0.14), new Vector3(0.5, 0, 5.4)),
@@ -367,12 +457,19 @@ export function buildKestrel(livery: Livery): AircraftParts {
     makePivot(planform(mirrorPts(canardPts), 0.1), new Vector3(-0.6, 0.2, -3.6)),
     makePivot(planform(canardPts, 0.1), new Vector3(0.6, 0.2, -3.6)),
   ];
-  for (const c of canards) c.position.y += 0.2;
+  for (const c of canards) {
+    c.position.y += 0.2;
+    c.visible = shape.canards;
+  }
+  // trailing-edge flaperons sit on the outer half of the wing's trailing edge
+  const span = Math.max(...wingPts.map((p) => p[0]));
+  const trailZ = -Math.min(...wingPts.filter((p) => p[0] > span * 0.5).map((p) => p[1]));
+  const flapX = span * 0.62;
   const flaperons: Group[] = [];
   for (const sgn of [-1, 1]) {
-    const flap = new BoxGeometry(2.6, 0.12, 0.6);
-    flap.translate(sgn * 3.6, -0.12, 4.35);
-    flaperons.push(makePivot(flap, new Vector3(sgn * 3.6, -0.12, 4.05)));
+    const flap = new BoxGeometry(span * 0.44, 0.12, 0.6);
+    flap.translate(sgn * flapX, -0.12, trailZ + 0.3);
+    flaperons.push(makePivot(flap, new Vector3(sgn * flapX, -0.12, trailZ)));
   }
 
   // --- afterburner --------------------------------------------------------
@@ -401,29 +498,36 @@ export function buildKestrel(livery: Livery): AircraftParts {
     blending: AdditiveBlending,
     side: DoubleSide,
   });
-  const afterburner = new Mesh(abGeo, afterburnerMat);
-  afterburner.position.set(0, 0, 7.55);
-  afterburner.renderOrder = 6;
-  root.add(afterburner);
+  const afterburners = engineX.map((ex) => {
+    const ab = new Mesh(abGeo, afterburnerMat);
+    ab.position.set(ex, 0, 7.55 * shape.length);
+    ab.renderOrder = 6;
+    if (engines === 2) ab.userData.base = 0.85;
+    root.add(ab);
+    return ab;
+  });
 
   // --- nav lights -----------------------------------------------------------
   const navGeo = new BoxGeometry(0.22, 0.22, 0.22);
   const red = new Mesh(navGeo, new MeshBasicMaterial({ color: '#ff3030' }));
-  red.position.set(-5.85, -0.05, 3.3);
+  const tip = wingPts.reduce((a, b) => (b[0] > a[0] ? b : a));
+  const tipZ = -tip[1];
+  red.position.set(-(span - 0.05), -0.05, tipZ);
   const green = new Mesh(navGeo, new MeshBasicMaterial({ color: '#30ff6a' }));
-  green.position.set(5.85, -0.05, 3.3);
+  green.position.set(span - 0.05, -0.05, tipZ);
   const strobe = new Mesh(navGeo, new MeshBasicMaterial({ color: '#ffffff' }));
   strobe.position.set(0, 3.0, 6.2);
   root.add(red, green, strobe);
 
   // --- outline (static body + canopy) --------------------------------------
-  const outline = new Mesh(outlineGeometry([...bodyParts, canopyGeo, nozzleGeo]), makeOutlineMaterial('#131925'));
+  const outline = new Mesh(outlineGeometry([...bodyParts, canopyGeo, ...nozzleGeos]), makeOutlineMaterial('#131925'));
   root.add(outline);
 
   root.traverse((o) => {
     const m = o as Mesh;
-    if (m.isMesh && m !== afterburner && m !== outline) m.castShadow = true;
+    if (m.isMesh && !(afterburners as Mesh[]).includes(m) && m !== outline) m.castShadow = true;
   });
+  root.scale.setScalar(shape.scale);
 
   const materials: Material[] = [];
   root.traverse((o) => {
@@ -436,14 +540,15 @@ export function buildKestrel(livery: Livery): AircraftParts {
     stabs,
     canards,
     flaperons,
-    afterburner,
+    afterburners,
     afterburnerMat,
-    nozzleGlow,
+    nozzleGlows,
+    gear,
     strobe,
     canopy,
     outline,
-    wingtipLeft: new Vector3(-5.85, -0.05, 3.6),
-    wingtipRight: new Vector3(5.85, -0.05, 3.6),
+    wingtipLeft: new Vector3(-(span - 0.05), -0.05, tipZ + 0.3).multiplyScalar(shape.scale),
+    wingtipRight: new Vector3(span - 0.05, -0.05, tipZ + 0.3).multiplyScalar(shape.scale),
     materials,
   };
 }

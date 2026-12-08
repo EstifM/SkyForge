@@ -25,6 +25,18 @@ export function MainMenu() {
           <button className="btn primary" onClick={fly} autoFocus>
             Free Flight
           </button>
+          <button className="btn" onClick={() => setPanel('missions')}>
+            Missions
+          </button>
+          <button className="btn" onClick={() => setPanel('dogfight')}>
+            Dogfight
+          </button>
+          <button className="btn" onClick={() => setPanel('survival')}>
+            Survival
+          </button>
+          <button className="btn" onClick={() => setPanel('hangar')}>
+            Hangar
+          </button>
           <button className="btn" onClick={() => setPanel('challenges')}>
             Challenges
           </button>
@@ -39,7 +51,7 @@ export function MainMenu() {
           </button>
         </nav>
         <p className="build mono dim">
-          Milestone 2 build: exploration, weather and ring courses. Combat, missions and the hangar are still in development.
+          Milestone 4 build: free flight, exploration, ring courses, missions, Dogfight, Survival and the hangar. Sound and final polish come in Milestone 5.
         </p>
       </div>
     </div>

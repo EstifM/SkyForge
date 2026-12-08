@@ -27,6 +27,7 @@ export function MobileControls() {
   const leverKnobRef = useRef<HTMLDivElement>(null);
   const stick = useRef<{ id: number; ox: number; oy: number } | null>(null);
   const leverId = useRef<number | null>(null);
+  const weaponsRef = useRef<HTMLDivElement>(null);
 
   const touch = engine?.input.touch;
 
@@ -43,6 +44,7 @@ export function MobileControls() {
   useEffect(() => {
     if (!engine) return;
     return engine.events.on('telemetry', (t) => {
+      if (weaponsRef.current) weaponsRef.current.style.display = engine.combat.hud.active ? '' : 'none';
       if (leverId.current !== null || !leverKnobRef.current) return;
       leverKnobRef.current.style.bottom = `${t.throttle * 100}%`;
     });
@@ -112,7 +114,12 @@ export function MobileControls() {
     touch.boost = on;
     e.currentTarget.classList.toggle('pressed', on);
   };
-  const tap = (edge: 'barrelLeft' | 'barrelRight' | 'camera') => (e: RPointerEvent<HTMLButtonElement>) => {
+  const fire = (on: boolean) => (e: RPointerEvent<HTMLButtonElement>) => {
+    if (on) capture(e.currentTarget, e.pointerId);
+    touch.guns = on;
+    e.currentTarget.classList.toggle('pressed', on);
+  };
+  const tap = (edge: 'barrelLeft' | 'barrelRight' | 'camera' | 'secondary' | 'switchWeapon' | 'cycleTarget' | 'gear') => (e: RPointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
     touch.press(edge);
   };
@@ -126,6 +133,22 @@ export function MobileControls() {
         <span className="zone-hint mono">STEER</span>
       </div>
       <div className="action-cluster">
+        <div className="buttons weapons" ref={weaponsRef}>
+          <button className="tbtn fire" onPointerDown={fire(true)} onPointerUp={fire(false)} onPointerCancel={fire(false)}>
+            FIRE
+          </button>
+          <div className="tbtn-row">
+            <button className="tbtn small" aria-label="Fire rocket or missile" onPointerDown={tap('secondary')}>
+              MSL
+            </button>
+            <button className="tbtn small" aria-label="Switch rocket or missile" onPointerDown={tap('switchWeapon')}>
+              ⇄
+            </button>
+          </div>
+          <button className="tbtn small cam" aria-label="Next target" onPointerDown={tap('cycleTarget')}>
+            TGT
+          </button>
+        </div>
         <div className="lever" ref={leverRef} onPointerDown={onLeverDown} onPointerMove={onLeverMove} onPointerUp={onLeverUp} onPointerCancel={onLeverUp}>
           <div className="lever-knob" ref={leverKnobRef} />
           <span className="mono">THR</span>
@@ -142,9 +165,14 @@ export function MobileControls() {
               ⟳
             </button>
           </div>
-          <button className="tbtn small cam" onPointerDown={tap('camera')}>
-            CAM
-          </button>
+          <div className="tbtn-row">
+            <button className="tbtn small cam" onPointerDown={tap('camera')}>
+              CAM
+            </button>
+            <button className="tbtn small cam" aria-label="Landing gear" onPointerDown={tap('gear')}>
+              GEAR
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -43,6 +43,17 @@ export class KeyboardInput {
     this.heldCodes.add(e.code);
   };
 
+  /** Feed a non-keyboard "code" (mouse buttons) through the same binding table. */
+  pressCode(code: string) {
+    const actions = this.codeToActions.get(code);
+    if (actions && !this.heldCodes.has(code)) for (const a of actions) this.pressed.add(a);
+    this.heldCodes.add(code);
+  }
+
+  releaseCode(code: string) {
+    this.heldCodes.delete(code);
+  }
+
   private onUp = (e: KeyboardEvent) => {
     this.heldCodes.delete(e.code);
   };

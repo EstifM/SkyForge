@@ -92,7 +92,20 @@ export function SettingsPanel() {
           <Row label={`Control sensitivity ${s.sensitivity.toFixed(2)}×`}>
             <input type="range" min={0.5} max={1.5} step={0.05} value={s.sensitivity} onChange={(e) => set({ sensitivity: Number(e.target.value) })} />
           </Row>
-          <Row label="Auto-level assist" hint="Wings return to level when you release roll.">
+          <Row
+            label="Steering"
+            hint={s.steering === 'simple' ? 'Left / right turns the aircraft and levels out when released.' : 'Left / right rolls the aircraft (classic flight controls).'}
+          >
+            <Segmented
+              value={s.steering}
+              options={[
+                ['simple', 'Simple turns'],
+                ['full', 'Full roll'],
+              ]}
+              onChange={(v) => set({ steering: v })}
+            />
+          </Row>
+          <Row label="Auto-level assist (full roll)" hint="Wings return to level when you release roll.">
             <input type="checkbox" checked={s.autoLevel} onChange={(e) => set({ autoLevel: e.target.checked })} />
           </Row>
           <Row label="Mouse steering" hint="Cursor offset from centre steers the aircraft.">

@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { isTouchDevice } from '../game/core/GameConfig';
 import { Banners } from '../ui/Banners';
+import { CombatOverlay } from '../ui/CombatOverlay';
 import { DebugOverlay } from '../ui/DebugOverlay';
 import { HUD } from '../ui/HUD';
 import { MobileControls } from '../ui/MobileControls';
 import { Notices } from '../ui/Notices';
+import { MissionPanel } from '../ui/MissionPanel';
 import { ObjectivePanel } from '../ui/ObjectivePanel';
 import { Radar } from '../ui/Radar';
 import { WorldMarkers } from '../ui/WorldMarkers';
@@ -12,6 +14,12 @@ import { GameView } from './GameView';
 import { ChallengeResult } from './screens/ChallengeResult';
 import { ChallengesPanel } from './screens/ChallengesPanel';
 import { ControlsPanel } from './screens/ControlsPanel';
+import { DogfightPanel } from './screens/DogfightPanel';
+import { DogfightResultScreen } from './screens/DogfightResult';
+import { HangarPanel } from './screens/HangarPanel';
+import { MissionResultScreen } from './screens/MissionResult';
+import { MissionsPanel } from './screens/MissionsPanel';
+import { SurvivalPanel } from './screens/SurvivalPanel';
 import { LogbookPanel } from './screens/LogbookPanel';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { MainMenu } from './screens/MainMenu';
@@ -25,6 +33,8 @@ export default function App() {
   const panel = useApp((s) => s.panel);
   const ready = useApp((s) => s.ready);
   const result = useApp((s) => s.result);
+  const dogfightResult = useApp((s) => s.dogfightResult);
+  const missionResult = useApp((s) => s.missionResult);
   const showDebug = useSettings((s) => s.settings.showDebug);
   const touchPref = useSettings((s) => s.settings.touchControls);
   const showTouch = touchPref === 'on' || (touchPref === 'auto' && isTouchDevice());
@@ -43,20 +53,28 @@ export default function App() {
       {ready && screen === 'flight' && (
         <>
           <WorldMarkers />
+          <CombatOverlay />
           <HUD />
           <Radar />
           <ObjectivePanel />
+          <MissionPanel />
           <Banners />
           <Notices />
           {showTouch && !paused && <MobileControls />}
-          {paused && !panel && !result && <PauseMenu />}
+          {paused && !panel && !result && !dogfightResult && !missionResult && <PauseMenu />}
           {result && !panel && <ChallengeResult />}
+          {dogfightResult && !panel && <DogfightResultScreen />}
+          {missionResult && !panel && <MissionResultScreen />}
         </>
       )}
       {panel === 'settings' && <SettingsPanel />}
       {panel === 'controls' && <ControlsPanel />}
       {panel === 'challenges' && <ChallengesPanel />}
       {panel === 'logbook' && <LogbookPanel />}
+      {panel === 'dogfight' && <DogfightPanel />}
+      {panel === 'survival' && <SurvivalPanel />}
+      {panel === 'missions' && <MissionsPanel />}
+      {panel === 'hangar' && <HangarPanel />}
       {showDebug && ready && <DebugOverlay />}
     </div>
   );

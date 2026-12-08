@@ -1,3 +1,4 @@
+import { ANVIL_BUTTE, CANYON } from '../world/CanyonIsland';
 import { LANDMARKS, RUNWAY } from '../world/IslandDefs';
 
 /**
@@ -37,6 +38,9 @@ export const POIS: PoiDef[] = [
   { id: 'ironreef', name: 'Ironreef Outpost', blurb: 'Fortified plateau with AA emplacements. Avoid for now.', x: LANDMARKS.ironreef.x, y: 20, z: LANDMARKS.ironreef.z, shape: 'column', r: 520, maxAlt: 900, xp: 80, credits: 40 },
   { id: 'marlin_wreck', name: 'Wreck of the Marlin', blurb: 'A freighter run aground between the Twin Cays. Seen best from low and slow.', x: LANDMARKS.shipwreck.x, y: 0, z: LANDMARKS.shipwreck.z, shape: 'sphere', r: 150, hidden: true, xp: 120, credits: 80 },
   { id: 'sky_shrine', name: 'Sky Shrine', blurb: 'A crystal shrine on the highest floating isle.', x: fi[1].x, y: fi[1].y + 6, z: fi[1].z, shape: 'sphere', r: 120, hidden: true, xp: 150, credits: 100 },
+  { id: 'ochre_mesa', name: 'Ochre Mesa', blurb: 'A great red plateau north of Spine Ridge, layered like a cake and split by a gorge.', x: CANYON.cx - 1300, y: CANYON.top, z: CANYON.cz - 900, shape: 'column', r: 1500, maxAlt: 1400, xp: 80, credits: 40 },
+  { id: 'sunder_gorge', name: 'Sunder Gorge', blurb: 'The canyon through Ochre Mesa. Only counts if you fly it below the rim.', x: -700, y: 100, z: -6330, shape: 'column', r: 260, maxAlt: 200, xp: 120, credits: 70 },
+  { id: 'anvil_butte', name: 'Anvil Butte', blurb: 'A lone rock tower in the gorge amphitheatre. Circle it below its summit.', x: ANVIL_BUTTE.x, y: 120, z: ANVIL_BUTTE.z, shape: 'sphere', r: 150, hidden: true, xp: 120, credits: 80 },
   // position is replaced at runtime with the shoreline site the world computed
   { id: 'smugglers_cove', name: "Smuggler's Cove", blurb: 'A hidden jetty on the far side of Palm Cay.', x: -2150, y: 2, z: 650, shape: 'sphere', r: 150, hidden: true, xp: 120, credits: 80 },
 ];

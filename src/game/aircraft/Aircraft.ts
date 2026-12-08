@@ -1,7 +1,7 @@
 import { Quaternion, type Scene, Vector3 } from 'three';
 import { clamp } from '../core/math';
 import { Trail } from '../effects/Trail';
-import { buildKestrel, disposeParts, type AircraftParts } from './AircraftModel';
+import { buildAirframe, disposeParts, KESTREL_SHAPE, type AircraftParts, type AirframeShape } from './AircraftModel';
 import type { AircraftStats } from './AircraftStats';
 import { createFlightState, stepFlight, type FlightAssist, type FlightInput, type FlightState } from './FlightPhysics';
 
@@ -9,9 +9,10 @@ const _tip = new Vector3();
 
 /** One aircraft: simulation state + visual model + effects, with render interpolation. */
 export class Aircraft {
-  readonly stats: AircraftStats;
+  stats: AircraftStats;
   readonly state: FlightState;
-  readonly parts: AircraftParts;
+  parts: AircraftParts;
+  private shapeName: string;
   /** Interpolated pose for rendering/camera. */
   readonly renderPosition = new Vector3();
   readonly renderQuaternion = new Quaternion();
@@ -21,19 +22,37 @@ export class Aircraft {
   private trailIntensity = 0;
   private scene: Scene;
 
-  constructor(scene: Scene, stats: AircraftStats) {
+  constructor(scene: Scene, stats: AircraftStats, shape: AirframeShape = KESTREL_SHAPE) {
     this.scene = scene;
     this.stats = stats;
     this.state = createFlightState(stats);
     this.health = stats.maxHealth;
-    this.parts = buildKestrel(stats.livery);
+    this.parts = buildAirframe(stats.livery, shape);
+    this.shapeName = shape.name;
     this.trails = [new Trail(), new Trail()];
     scene.add(this.parts.root);
     for (const t of this.trails) scene.add(t.mesh);
   }
 
-  /** Places the aircraft in level flight at a position/heading. */
-  reset(x: number, y: number, z: number, heading: number, speed: number) {
+  /** Swaps in another airframe and stats (hangar selection / upgrades). Keeps flight state. */
+  configure(stats: AircraftStats, shape: AirframeShape) {
+    const sameLook = shape.name === this.shapeName && stats.livery === this.stats.livery;
+    this.stats = stats;
+    this.health = Math.min(this.health, stats.maxHealth);
+    if (sameLook) return;
+    const cockpit = !this.parts.canopy.visible;
+    const visible = this.parts.root.visible;
+    this.scene.remove(this.parts.root);
+    disposeParts(this.parts);
+    this.parts = buildAirframe(stats.livery, shape);
+    this.shapeName = shape.name;
+    this.parts.root.visible = visible;
+    this.scene.add(this.parts.root);
+    this.setCockpitView(cockpit);
+  }
+
+  /** Places the aircraft at a position/heading: level flight, or parked/rolling on the ground with `grounded`. */
+  reset(x: number, y: number, z: number, heading: number, speed: number, grounded = false) {
     const s = this.state;
     s.position.set(x, y, z);
     s.prevPosition.copy(s.position);
@@ -45,7 +64,9 @@ export class Aircraft {
     s.throttle = 0.55;
     s.boost = this.stats.boostCapacity;
     s.boosting = false;
-    s.grounded = false;
+    s.grounded = grounded;
+    s.gearDown = grounded;
+    s.gear = grounded ? 1 : 0;
     s.stalled = false;
     s.maneuver.active = false;
     s.maneuver.cooldown = 0;
@@ -90,17 +111,27 @@ export class Aircraft {
       this.parts.flaperons[i].rotation.x = side * p.roll * 0.4 - p.pitch * 0.12;
     }
 
-    // engine / afterburner
+    // engine / afterburner (one flame per engine)
     const heat = s.boosting ? 1 : 0;
     const mat = this.parts.afterburnerMat;
     mat.uniforms.uTime.value = time;
     mat.uniforms.uHeat.value += (heat - mat.uniforms.uHeat.value) * Math.min(dt * 8, 1);
     const len = s.boosting ? 6 + Math.sin(time * 40) * 0.6 : 0.8 + s.throttle * 1.8;
-    const ab = this.parts.afterburner;
-    ab.scale.z += (len - ab.scale.z) * Math.min(dt * 10, 1);
-    const w = s.boosting ? 1.25 : 0.85 + s.throttle * 0.2;
-    ab.scale.x = ab.scale.y = w;
-    ab.visible = this.alive;
+    for (const ab of this.parts.afterburners) {
+      const base = (ab.userData.base as number | undefined) ?? 1;
+      ab.scale.z += (len - ab.scale.z) * Math.min(dt * 10, 1);
+      const w = (s.boosting ? 1.25 : 0.85 + s.throttle * 0.2) * base;
+      ab.scale.x = ab.scale.y = w;
+      ab.visible = this.alive;
+    }
+
+    // landing gear: nose folds forward, mains fold inward; hidden when stowed
+    const fold = (1 - s.gear) * (Math.PI / 2);
+    const [nose, left, right] = this.parts.gear;
+    nose.rotation.x = fold;
+    left.rotation.z = fold;
+    right.rotation.z = -fold;
+    for (const g of this.parts.gear) g.visible = s.gear > 0.04;
     this.parts.strobe.visible = Math.sin(time * 7) > 0.85;
 
     // wingtip trails at high G, high speed or while boosting

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { POIS } from '../../game/exploration/Discoveries';
 import { FEATS } from '../../game/exploration/Feats';
-import { MAP_EXTENT, MAP_PX } from '../../game/exploration/MapImage';
+import { MAP_PX, MAP_PX_H, MAP_SCALE, MAP_X0, MAP_Z0 } from '../../game/exploration/MapImage';
 import { levelFor, saves } from '../../game/progression/SaveManager';
 import { useProfile } from '../../ui/useProfile';
 import { useApp } from '../store';
@@ -26,17 +26,18 @@ export function LogbookPanel() {
     const c = mapRef.current;
     if (!c || !engine) return;
     const ctx = c.getContext('2d')!;
-    c.width = c.height = MAP_PX;
+    c.width = MAP_PX;
+    c.height = MAP_PX_H;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(engine.mapCanvas, 0, 0);
-    const s = MAP_PX / (MAP_EXTENT * 2);
+    const s = MAP_SCALE;
     ctx.font = 'bold 10px ui-monospace, Menlo, monospace';
     ctx.textAlign = 'center';
     for (const poi of pois) {
       const got = p.discovered.includes(poi.id);
       if (poi.hidden && !got) continue;
-      const x = Math.round((poi.x + MAP_EXTENT) * s);
-      const y = Math.round((poi.z + MAP_EXTENT) * s);
+      const x = Math.round((poi.x - MAP_X0) * s);
+      const y = Math.round((poi.z - MAP_Z0) * s);
       ctx.fillStyle = '#04141a';
       ctx.fillRect(x - 4, y - 4, 8, 8);
       ctx.fillStyle = got ? (poi.hidden ? '#d38bff' : '#9ff5d0') : '#ffc23d';

@@ -10,6 +10,17 @@ export interface FrameEdges {
   camera: boolean;
   pause: boolean;
   debug: boolean;
+  gear: boolean;
+}
+
+/** Weapon intent for the player, refreshed each rendered frame. */
+export interface CombatInput {
+  guns: boolean;
+  /** Edge: fire one rocket / missile. Held secondary repeats at the weapon's cooldown. */
+  secondary: boolean;
+  secondaryHeld: boolean;
+  switchWeapon: boolean;
+  cycleTarget: boolean;
 }
 
 /**
@@ -22,7 +33,8 @@ export class InputManager {
   readonly touch = new TouchInput();
   readonly gamepad = new GamepadInput();
   readonly flight: FlightInput = createFlightInput();
-  readonly edges: FrameEdges = { camera: false, pause: false, debug: false };
+  readonly edges: FrameEdges = { camera: false, pause: false, debug: false, gear: false };
+  readonly combat: CombatInput = { guns: false, secondary: false, secondaryHeld: false, switchWeapon: false, cycleTarget: false };
   private keyPitch = 0;
   private keyRoll = 0;
   private keyYaw = 0;
@@ -32,7 +44,7 @@ export class InputManager {
   constructor(el: HTMLElement, settings: EngineSettings) {
     this.settings = settings;
     this.keyboard = new KeyboardInput(settings.bindings);
-    this.mouse = new MouseInput(el);
+    this.mouse = new MouseInput(el, this.keyboard);
   }
 
   applySettings(s: EngineSettings) {
@@ -83,12 +95,26 @@ export class InputManager {
     this.edges.camera = k.consume('camera') || gp.consume('camera') || t.consume('camera');
     this.edges.pause = k.consume('pause') || gp.consume('pause') || t.consume('pause');
     this.edges.debug = k.consume('debug');
+    // gear is consumed by the sim, so a tap between steps is kept
+    if (k.consume('gear') || gp.consume('gear') || t.consume('gear')) this.edges.gear = true;
+
+    const c = this.combat;
+    c.guns = k.isHeld('fireGuns') || gp.guns || t.guns;
+    // edges accumulate until the sim consumes them, so a quick tap is never lost
+    if (k.consume('fireSecondary') || gp.consume('secondary') || t.consume('secondary')) c.secondary = true;
+    c.secondaryHeld = k.isHeld('fireSecondary');
+    if (k.consume('switchWeapon') || gp.consume('switchWeapon') || t.consume('switchWeapon')) c.switchWeapon = true;
+    if (k.consume('cycleTarget') || gp.consume('cycleTarget') || t.consume('cycleTarget')) c.cycleTarget = true;
   }
 
   /** The sim calls this after a step so one-shot inputs fire exactly once. */
   consumeOneShots() {
     this.pendingBarrel = 0;
     this.flight.barrelRoll = 0;
+    this.combat.secondary = false;
+    this.combat.switchWeapon = false;
+    this.combat.cycleTarget = false;
+    this.edges.gear = false;
   }
 
   /** Drop stale input when pausing/resuming. */
@@ -97,6 +123,7 @@ export class InputManager {
     this.touch.reset();
     this.keyPitch = this.keyRoll = this.keyYaw = 0;
     this.pendingBarrel = 0;
+    this.combat.guns = this.combat.secondary = this.combat.switchWeapon = this.combat.cycleTarget = false;
   }
 
   dispose() {

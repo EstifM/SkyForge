@@ -44,9 +44,21 @@ export function GameView() {
             a.setPaused(true);
           }, 1400);
         }),
-        engine.events.on('pauseRequest', () => {
+        engine.combat.events.on('dogfightEnd', (r) => {
           const a = useApp.getState();
           if (a.screen !== 'flight') return;
+          a.setDogfightResult(r);
+          a.setPaused(true);
+        }),
+        engine.missions.events.on('missionEnd', (r) => {
+          const a = useApp.getState();
+          if (a.screen !== 'flight') return;
+          a.setMissionResult(r);
+          a.setPaused(true);
+        }),
+        engine.events.on('pauseRequest', () => {
+          const a = useApp.getState();
+          if (a.screen !== 'flight' || a.dogfightResult || a.missionResult) return;
           if (a.result) {
             a.setResult(null);
             a.setPaused(false);

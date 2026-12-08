@@ -10,22 +10,38 @@ export function ControlsPanel() {
 
   useEffect(() => {
     if (!listening) return;
+    const bind = (code: string) => {
+      const next = { ...bindings };
+      // a key can only drive one action: remove it elsewhere
+      for (const a of Object.keys(next) as ActionName[]) next[a] = next[a].filter((c) => c !== code);
+      const list = [...next[listening.action]];
+      list[listening.slot] = code;
+      next[listening.action] = list.filter(Boolean);
+      update({ bindings: next });
+    };
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (e.code !== 'Escape' || listening.action === 'pause') {
-        const next = { ...bindings };
-        // a key can only drive one action: remove it elsewhere
-        for (const a of Object.keys(next) as ActionName[]) next[a] = next[a].filter((c) => c !== e.code);
-        const list = [...next[listening.action]];
-        list[listening.slot] = e.code;
-        next[listening.action] = list.filter(Boolean);
-        update({ bindings: next });
-      }
+      if (e.code !== 'Escape' || listening.action === 'pause') bind(e.code);
       setListening(null);
     };
+    // mouse buttons can be bound too (the click that opened listening has already finished)
+    const onMouse = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      bind(`Mouse${e.button}`);
+      setListening(null);
+    };
+    const noMenu = (e: Event) => e.preventDefault();
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('mousedown', onMouse, true);
+    window.addEventListener('contextmenu', noMenu, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('mousedown', onMouse, true);
+      // let the trailing contextmenu of a right-click bind be swallowed first
+      setTimeout(() => window.removeEventListener('contextmenu', noMenu, true), 50);
+    };
   }, [listening, bindings, update]);
 
   return (
@@ -39,7 +55,7 @@ export function ControlsPanel() {
         </header>
         <div className="panel-body controls-grid">
           <section>
-            <h3>Keyboard · click a key to rebind</h3>
+            <h3>Keyboard &amp; mouse · click a key to rebind, then press a key or mouse button</h3>
             <table className="bindings">
               <tbody>
                 {(Object.keys(ACTION_LABELS) as ActionName[]).map((a) => (
@@ -66,11 +82,12 @@ export function ControlsPanel() {
           <section>
             <h3>Gamepad</h3>
             <ul className="mono list">
-              <li>Left stick: pitch / roll</li>
-              <li>Right stick: yaw</li>
-              <li>RT / LT: throttle up / down</li>
-              <li>A: afterburner</li>
-              <li>LB / RB: barrel roll</li>
+              <li>Left stick: pitch / turn</li>
+              <li>Right stick: yaw (left-right) · throttle (up-down)</li>
+              <li>RT: guns · LT: rocket / missile</li>
+              <li>X: switch rocket / missile · B: next target</li>
+              <li>A: afterburner · LB / RB: barrel roll</li>
+              <li>D-pad down: landing gear</li>
               <li>Y: camera · Start: pause</li>
             </ul>
             <h3>Touch</h3>
@@ -78,13 +95,15 @@ export function ControlsPanel() {
               <li>Drag anywhere on the stick side to steer</li>
               <li>Throttle lever: drag up / down</li>
               <li>BOOST: hold for afterburner</li>
-              <li>⟲ ⟳: barrel rolls</li>
+              <li>⟲ ⟳: barrel rolls · GEAR: landing gear</li>
+              <li>FIRE, MSL, ⇄, TGT: weapons (combat only)</li>
             </ul>
             <h3>Tips</h3>
             <ul className="mono list">
-              <li>Bank, then pull up to turn hard.</li>
+              <li>Simple steering (default): left / right turns the aircraft. Pull up while turning to turn harder. Settings → Steering switches to full roll.</li>
               <li>Climbing bleeds speed; a steep slow climb stalls.</li>
-              <li>Land gently on the runway or flat ground, then throttle up and pull to take off.</li>
+              <li>To land: line up with the runway, slow down and descend gently. The gear drops automatically (or press B). Landing without gear is a crash. There is no landing in Dogfight or Survival.</li>
+              <li>Roll slowly along the runway to rearm and repair, then throttle up and pull to take off.</li>
             </ul>
           </section>
         </div>
