@@ -47,6 +47,7 @@ export function MobileControls() {
   const gestures = useRef(new Map<number, { x: number; y: number; t: number }>());
   const twoFinger = useRef<{ t: number; moved: boolean } | null>(null);
   const tilt = useRef<TiltReader | null>(null);
+  const throttleNow = useRef(0.5);
   const [menu, setMenu] = useState(false);
   const [hint, setHint] = useState(() => !localStorage.getItem(HINT_KEY));
   const [tiltMsg, setTiltMsg] = useState('');
@@ -91,6 +92,7 @@ export function MobileControls() {
   useEffect(() => {
     if (!engine || !touch) return;
     return engine.events.on('telemetry', (t) => {
+      throttleNow.current = t.throttle;
       if (weaponsRef.current) weaponsRef.current.style.display = engine.combat.hud.active ? '' : 'none';
       // gear only matters near the ground
       if (gearRef.current) gearRef.current.style.display = !t.gearLocked && (t.agl < 300 || t.gear > 0.01) ? '' : 'none';
@@ -153,7 +155,7 @@ export function MobileControls() {
   // --- throttle strip: drag up / down, relative to where the finger lands ----------
   const onStripDown = (e: RPointerEvent<HTMLDivElement>) => {
     capture(e.currentTarget, e.pointerId);
-    stripId.current = { id: e.pointerId, y: e.clientY, v: engine!.telemetry.throttle };
+    stripId.current = { id: e.pointerId, y: e.clientY, v: throttleNow.current };
     e.currentTarget.classList.add('active');
   };
   const onStripMove = (e: RPointerEvent<HTMLDivElement>) => {
