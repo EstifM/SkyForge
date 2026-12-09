@@ -33,7 +33,7 @@ export const ACTION_LABELS: Record<ActionName, string> = {
   yawRight: 'Yaw right',
   throttleUp: 'Throttle up',
   throttleDown: 'Throttle down',
-  boost: 'Afterburner',
+  boost: 'Afterburner (double-tap: ×2)',
   barrelLeft: 'Barrel roll left',
   barrelRight: 'Barrel roll right',
   fireGuns: 'Fire guns',

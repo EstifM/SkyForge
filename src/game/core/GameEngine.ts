@@ -114,6 +114,7 @@ export class GameEngine {
       velocity: this.player.state.velocity,
       speed: 0,
       boosting: false,
+      superBoost: false,
       maxSpeed: KESTREL.maxSpeed,
       alive: true,
     };
@@ -532,6 +533,7 @@ export class GameEngine {
     const ct = this.camTarget;
     ct.speed = ac.state.speed;
     ct.boosting = ac.state.boosting;
+    ct.superBoost = ac.state.superBoost;
     ct.alive = ac.alive;
     this.cameras.update(dt, ct, this.time);
     this.combat.updateVisuals(alpha, dt, this.time, this.cameras.camera.position);
@@ -579,6 +581,7 @@ export class GameEngine {
     t.throttle = s.throttle;
     t.boost = s.boost / this.player.stats.boostCapacity;
     t.boosting = s.boosting;
+    t.superBoost = s.superBoost;
     t.health = this.player.health / this.player.stats.maxHealth;
     t.gLoad = s.gLoad;
     t.stalled = s.stalled;

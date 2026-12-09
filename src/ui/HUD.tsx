@@ -202,6 +202,8 @@ export function HUD() {
       setStyle('hpBar', 'width', `${Math.round(t.health * 100)}%`);
       setStyle('boostBar', 'width', `${Math.round(t.boost * 100)}%`);
       setFlag('boostBar', 'active', t.boosting);
+      setFlag('boostBar', 'super', t.superBoost);
+      setText('boostLbl', t.superBoost ? 'BOOST ×2' : 'BOOST');
       setFlag('boostBar', 'low', t.boost < 0.12);
       setFlag('wPull', 'show', t.pullUp);
       setFlag('wStall', 'show', t.stalled);
@@ -270,7 +272,7 @@ export function HUD() {
           </div>
         </div>
         <div className="bar">
-          <label>BOOST</label>
+          <label ref={reg('boostLbl')}>BOOST</label>
           <div className="bar-track">
             <div className="bar-fill boost" ref={reg('boostBar')} />
           </div>

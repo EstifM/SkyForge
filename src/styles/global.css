@@ -476,6 +476,10 @@ body,
 .bar-fill.boost.active {
   background: var(--accent);
 }
+.bar-fill.boost.super {
+  background: #ff7a2e;
+  box-shadow: 0 0 10px #ff7a2e;
+}
 .bar-fill.boost.low {
   background: var(--danger);
 }

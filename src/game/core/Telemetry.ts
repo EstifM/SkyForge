@@ -14,6 +14,7 @@ export interface Telemetry {
   throttle: number; // 0-1
   boost: number; // 0-1
   boosting: boolean;
+  superBoost: boolean;
   health: number; // 0-1
   gLoad: number;
   stalled: boolean;
@@ -64,6 +65,7 @@ export function createTelemetry(): Telemetry {
     throttle: 0,
     boost: 1,
     boosting: false,
+    superBoost: false,
     health: 1,
     gLoad: 1,
     stalled: false,

@@ -8,6 +8,7 @@ export interface CameraTarget {
   velocity: Vector3;
   speed: number;
   boosting: boolean;
+  superBoost?: boolean;
   maxSpeed: number;
   alive: boolean;
 }
@@ -102,7 +103,7 @@ export class CameraManager {
         const ground = this.groundAt(_eye.x, _eye.z) + 2.5;
         if (_eye.y < ground) _eye.y = ground;
         this.setLook(_eye, _look, _camUp);
-        targetFov = 64 + speedK * 8 + (t.boosting ? 11 : 0);
+        targetFov = 64 + speedK * 8 + (t.superBoost ? 18 : t.boosting ? 11 : 0);
         break;
       }
       case 'cockpit': {

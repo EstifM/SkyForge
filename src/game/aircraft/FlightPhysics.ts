@@ -42,6 +42,11 @@ export interface FlightState {
   throttle: number;
   boost: number;
   boosting: boolean;
+  /** Double boost: double-tap and hold boost. Faster and burns the tank twice as fast. */
+  superBoost: boolean;
+  /** Boost key state last step, and seconds since it was last released (for the double tap). */
+  boostHeld: boolean;
+  boostTap: number;
   gLoad: number;
   stalled: boolean;
   grounded: boolean;
@@ -73,6 +78,9 @@ export function createFlightState(stats: AircraftStats): FlightState {
     throttle: 0.5,
     boost: stats.boostCapacity,
     boosting: false,
+    superBoost: false,
+    boostHeld: false,
+    boostTap: 99,
     gLoad: 1,
     stalled: false,
     grounded: false,
@@ -119,8 +127,17 @@ export function stepFlight(s: FlightState, input: FlightInput, st: AircraftStats
   else s.throttle = clamp(s.throttle + input.throttleAxis * 0.65 * dt, 0, 1);
 
   const canStart = s.boosting ? s.boost > 0 : s.boost > 12;
+  // a second press within 0.35 s of letting go engages double boost until released
+  if (input.boost && !s.boostHeld && s.boostTap < 0.35) s.superBoost = true;
+  if (!input.boost) {
+    if (s.boostHeld) s.boostTap = 0;
+    else s.boostTap += dt;
+    s.superBoost = false;
+  }
+  s.boostHeld = input.boost;
   s.boosting = input.boost && canStart;
-  if (s.boosting) s.boost = Math.max(0, s.boost - st.boostDrain * dt);
+  if (!s.boosting) s.superBoost = false;
+  if (s.boosting) s.boost = Math.max(0, s.boost - st.boostDrain * (s.superBoost ? 2 : 1) * dt);
   else s.boost = Math.min(st.boostCapacity, s.boost + st.boostRegen * dt);
 
   // --- landing gear (about 2.5 s to cycle) ----------------------------------
@@ -128,13 +145,13 @@ export function stepFlight(s: FlightState, input: FlightInput, st: AircraftStats
 
   // --- speed ------------------------------------------------------------
   let target = s.grounded ? st.maxSpeed * s.throttle : lerp(st.minSpeed, st.maxSpeed, s.throttle);
-  if (s.boosting) target = st.boostSpeed;
+  if (s.boosting) target = st.boostSpeed * (s.superBoost ? 1.5 : 1);
   if (s.ceiling) target *= 0.75;
   if (!s.grounded && s.gear > 0) target = Math.min(target, lerp(target, st.maxSpeed * 0.78, s.gear)); // gear drag
   const diff = target - s.speed;
   if (diff > 0) {
     // thrust tapers as speed approaches the target, so gravity wins on steep climbs
-    const thrust = st.acceleration * (s.boosting ? 3.2 : 1) * clamp(0.3 + diff / 45, 0.3, 1.5);
+    const thrust = st.acceleration * (s.superBoost ? 6 : s.boosting ? 3.2 : 1) * clamp(0.3 + diff / 45, 0.3, 1.5);
     s.speed += Math.min(diff, thrust * dt);
   } else {
     // drag grows with overspeed, so dives still build energy
@@ -146,7 +163,7 @@ export function stepFlight(s: FlightState, input: FlightInput, st: AircraftStats
   } else {
     s.speed -= (s.throttle < 0.05 ? 14 : 2.5) * dt; // brakes / rolling friction
   }
-  s.speed = clamp(s.speed, 0, st.boostSpeed * 1.3);
+  s.speed = clamp(s.speed, 0, st.boostSpeed * 1.6);
 
   // --- angular targets ----------------------------------------------------
   const auth = speedAuthority(s.speed, st) * assist.sensitivity;

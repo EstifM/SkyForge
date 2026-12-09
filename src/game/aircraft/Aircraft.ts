@@ -64,6 +64,7 @@ export class Aircraft {
     s.throttle = 0.55;
     s.boost = this.stats.boostCapacity;
     s.boosting = false;
+    s.superBoost = false;
     s.grounded = grounded;
     s.gearDown = grounded;
     s.gear = grounded ? 1 : 0;
@@ -87,6 +88,7 @@ export class Aircraft {
     this.alive = false;
     this.parts.root.visible = false;
     this.state.boosting = false;
+    this.state.superBoost = false;
   }
 
   setCockpitView(cockpit: boolean) {
@@ -116,7 +118,7 @@ export class Aircraft {
     const mat = this.parts.afterburnerMat;
     mat.uniforms.uTime.value = time;
     mat.uniforms.uHeat.value += (heat - mat.uniforms.uHeat.value) * Math.min(dt * 8, 1);
-    const len = s.boosting ? 6 + Math.sin(time * 40) * 0.6 : 0.8 + s.throttle * 1.8;
+    const len = s.superBoost ? 10 + Math.sin(time * 50) * 0.9 : s.boosting ? 6 + Math.sin(time * 40) * 0.6 : 0.8 + s.throttle * 1.8;
     for (const ab of this.parts.afterburners) {
       const base = (ab.userData.base as number | undefined) ?? 1;
       ab.scale.z += (len - ab.scale.z) * Math.min(dt * 10, 1);

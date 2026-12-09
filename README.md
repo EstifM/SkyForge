@@ -125,6 +125,9 @@ Boost now reaches 1,115 km/h on the Kestrel (was 828), 1,330 km/h on the Lance a
 it pushes about 3× harder than normal thrust, so it kicks in quickly. A full tank lasts about 4.5 s. The camera
 widens a little more while boosting.
 
+**Double boost**: double-tap the boost key (Space) and hold it. It aims for 1.5× boost speed, pushes about twice as
+hard and burns the tank twice as fast (about 2.3 s). The boost bar turns orange and reads BOOST ×2.
+
 ## Ochre Mesa and the Sunder Gorge (added after M4)
 
 A large plateau island about 4 km north of Spine Ridge (its own 10–16 m terrain tile, much finer than the
