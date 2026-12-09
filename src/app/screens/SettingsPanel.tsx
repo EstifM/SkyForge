@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { detectQuality } from '../../game/core/GameConfig';
 import type { EngineSettings } from '../../game/core/Settings';
 import { useApp, useSettings } from '../store';
+import { requestTiltPermission } from '../../ui/tilt';
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -132,6 +133,18 @@ export function SettingsPanel() {
                 ['stick-right', 'Stick right'],
               ]}
               onChange={(touchLayout) => set({ touchLayout })}
+            />
+          </Row>
+
+          <Row label="Tilt steering" hint="Steer by tilting your phone instead of the stick. Calibrate from the ⋯ menu in flight.">
+            <input
+              type="checkbox"
+              checked={s.tiltSteer}
+              onChange={(e) => {
+                const on = e.target.checked;
+                if (!on) return set({ tiltSteer: false });
+                void requestTiltPermission().then((ok) => ok && set({ tiltSteer: true }));
+              }}
             />
           </Row>
 

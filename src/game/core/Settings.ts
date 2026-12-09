@@ -80,6 +80,8 @@ export interface EngineSettings {
   mouseSteer: boolean;
   touchControls: 'auto' | 'on' | 'off';
   touchLayout: 'stick-left' | 'stick-right';
+  /** Steer by tilting the phone instead of the on-screen stick. */
+  tiltSteer: boolean;
   cameraShake: boolean;
   showDebug: boolean;
   weather: WeatherMode;
@@ -96,6 +98,7 @@ export const DEFAULT_SETTINGS: EngineSettings = {
   mouseSteer: false,
   touchControls: 'auto',
   touchLayout: 'stick-left',
+  tiltSteer: false,
   cameraShake: true,
   showDebug: false,
   weather: 'dynamic',

@@ -24,6 +24,7 @@ export function CombatOverlay() {
   const wLock = useRef<HTMLDivElement>(null);
   const wRearm = useRef<HTMLDivElement>(null);
   const ammoGun = useRef<HTMLSpanElement>(null);
+  const ammoBox = useRef<HTMLDivElement>(null);
   const ammoSecLabel = useRef<HTMLSpanElement>(null);
   const ammoSec = useRef<HTMLSpanElement>(null);
   const lockText = useRef<HTMLSpanElement>(null);
@@ -105,7 +106,8 @@ export function CombatOverlay() {
       show(wLock.current, 'wl', h.warnLock);
       show(wRearm.current, 'wr', h.rearming);
 
-      // ammo
+      // ammo (on phones it only shows while engaged: a target in range, a lock, or firing)
+      cls(ammoBox.current, 'eng', 'engaged', (t.present && t.dist < 2500) || h.lock > 0 || !!engine?.input.touch.guns);
       text(ammoGun.current, 'gun', String(h.guns));
       text(ammoSecLabel.current, 'secl', h.secondary);
       text(ammoSec.current, 'sec', `${h.secondaryAmmo}/${h.secondaryMax}`);
@@ -163,7 +165,7 @@ export function CombatOverlay() {
           REARMING · REPAIRING
         </div>
       </div>
-      <div className="ammo mono">
+      <div className="ammo mono" ref={ammoBox}>
         <div>
           <label>GUN</label> <span ref={ammoGun} />
         </div>

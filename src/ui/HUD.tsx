@@ -12,9 +12,10 @@ const CAMERA_LABEL: Record<Telemetry['cameraMode'], string> = {
 const HUD_COLOR = '#9ff5d0';
 const HUD_SHADOW = 'rgba(4, 20, 24, 0.75)';
 
-function drawHud(ctx: CanvasRenderingContext2D, w: number, h: number, t: Telemetry) {
+/** compact: phone layout (no pitch ladder or bank arc). clean: clean-view mode (boresight only). */
+function drawHud(ctx: CanvasRenderingContext2D, w: number, h: number, t: Telemetry, compact = false, clean = false) {
   ctx.clearRect(0, 0, w, h);
-  const showLadder = t.cameraMode === 'chase' || t.cameraMode === 'cockpit';
+  const showLadder = !compact && (t.cameraMode === 'chase' || t.cameraMode === 'cockpit');
   ctx.lineWidth = 2;
   ctx.strokeStyle = HUD_COLOR;
   ctx.fillStyle = HUD_COLOR;
@@ -103,10 +104,26 @@ function drawHud(ctx: CanvasRenderingContext2D, w: number, h: number, t: Telemet
     ctx.fill();
   }
 
+  if (compact && !t.crashed && (t.cameraMode === 'chase' || t.cameraMode === 'cockpit')) {
+    // small boresight only, slightly transparent
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, cy);
+    ctx.lineTo(cx - 7, cy);
+    ctx.lineTo(cx - 3.5, cy + 5);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + 3.5, cy + 5);
+    ctx.lineTo(cx + 7, cy);
+    ctx.lineTo(cx + 16, cy);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  if (clean) return;
+
   // heading tape
-  const tapeW = Math.min(360, w * 0.6);
+  const tapeW = Math.min(compact ? 220 : 360, w * 0.6);
   const tx = cx - tapeW / 2;
-  const ty = 34;
+  const ty = compact ? 22 : 34;
   ctx.save();
   ctx.beginPath();
   ctx.rect(tx, ty - 16, tapeW, 40);
@@ -186,7 +203,9 @@ export function HUD() {
         canvas.height = Math.round(h * dpr);
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawHud(ctx, w, h, t);
+      const app = canvas.closest('.app');
+      const compact = !!app?.classList.contains('touch');
+      drawHud(ctx, w, h, t, compact, compact && document.documentElement.classList.contains('hud-clean'));
 
       setText('spd', String(Math.round(t.speed * 3.6)));
       setText('alt', String(Math.round(t.altitude)));

@@ -76,6 +76,20 @@ body,
   padding: 16px;
   z-index: 20;
 }
+/* Menus and result screens scroll when they are taller than the screen (phones, landscape).
+   Auto margins centre the card without clipping its top when it overflows. */
+.screen:not(.loading) {
+  place-items: stretch;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+.screen:not(.loading) > * {
+  margin: auto;
+}
 .loading {
   background: radial-gradient(ellipse at 50% 40%, #1d4a6e 0%, #0b1420 70%);
   gap: 18px;
@@ -124,7 +138,10 @@ body,
 .menu {
   background: linear-gradient(90deg, rgba(8, 16, 28, 0.82) 0%, rgba(8, 16, 28, 0.35) 45%, rgba(8, 16, 28, 0) 70%);
   place-items: center start;
-  padding-left: clamp(16px, 7vw, 120px);
+  padding-left: max(clamp(16px, 7vw, 120px), env(safe-area-inset-left));
+}
+.menu > * {
+  margin: auto 0;
 }
 .menu-card {
   display: grid;
@@ -1669,4 +1686,317 @@ body,
 }
 .app.touch .objective.mission .mission-text {
   font-size: 11px;
+}
+
+/* ---------- Phone HUD (touch) ---------- */
+/* Rotate prompt */
+.rotate-hint {
+  z-index: 60;
+  background: #0b1420;
+}
+.rotate-card {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+  max-width: 320px;
+}
+.rotate-card h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  color: var(--hud);
+}
+.rotate-card p {
+  margin: 0;
+  opacity: 0.8;
+  font-size: 14px;
+}
+.rotate-phone {
+  width: 46px;
+  height: 80px;
+  border: 3px solid var(--hud);
+  border-radius: 8px;
+  animation: rotate-phone 2.2s ease-in-out infinite;
+}
+@keyframes rotate-phone {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+  55%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+/* Compact HUD: no boxes, small numbers on the edges, thin bars under the compass */
+.app.touch .readout {
+  background: none;
+  border: none;
+  box-shadow: none;
+  min-width: 0;
+  padding: 0;
+  text-shadow: 1px 1px 0 rgba(4, 20, 24, 0.8);
+}
+.app.touch .readout label {
+  font-size: 9px;
+  opacity: 0.7;
+}
+.app.touch .readout small {
+  font-size: 9px;
+}
+.app.touch .readout b {
+  font-size: 18px;
+}
+.app.touch .hud-left {
+  top: 42%;
+  left: max(10px, env(safe-area-inset-left));
+  transform: none;
+}
+.app.touch .hud-right {
+  top: 42%;
+  right: calc(max(4px, env(safe-area-inset-right)) + 36px);
+  transform: none;
+  text-align: right;
+}
+.app.touch .hud-right .sub {
+  font-size: 10px;
+  opacity: 0.75;
+}
+.app.touch .hud-right .sub:not(.gear-ind) {
+  display: none;
+}
+.app.touch .hud-right .sub:first-of-type {
+  display: block;
+}
+.app.touch .hud-bottom-left {
+  top: 50px;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 3px;
+  width: 160px;
+}
+.app.touch .bar {
+  display: block;
+}
+.app.touch .bar label {
+  display: none;
+}
+.app.touch .bar-track {
+  width: 160px;
+  height: 4px;
+}
+.app.touch .hud-bottom-right,
+.app.touch .cockpit-frame {
+  display: none;
+}
+.app.touch .hud-hdg {
+  top: 0;
+  font-size: 11px;
+}
+.app.touch .radar {
+  left: max(8px, env(safe-area-inset-left));
+  top: 8px;
+  width: 78px;
+  height: 78px;
+  opacity: 0.85;
+}
+.app.touch .hud-pause {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+  opacity: 0.6;
+}
+.app.touch .ammo {
+  display: none;
+  top: 64px;
+  font-size: 10px;
+}
+.app.touch .ammo.engaged {
+  display: block;
+}
+.app.touch .objective {
+  top: 50px;
+  font-size: 11px;
+}
+.app.touch .objective.mission {
+  top: 92px;
+}
+.app.touch .score-panel {
+  top: 50px;
+}
+
+/* Clean view (two-finger tap): only speed, altitude and the boresight */
+.hud-clean .app.touch .hud-bottom-left,
+.hud-clean .app.touch .hud-hdg,
+.hud-clean .app.touch .radar,
+.hud-clean .app.touch .ammo,
+.hud-clean .app.touch .score-panel,
+.hud-clean .app.touch .objective,
+.hud-clean .app.touch .wmarker,
+.hud-clean .app.touch .hud-right .sub {
+  display: none !important;
+}
+.hud-clean .app.touch .touch-controls:not(.lit) .action-cluster,
+.hud-clean .app.touch .touch-controls:not(.lit) .throttle-strip {
+  opacity: 0.12;
+}
+
+/* Controls: faded until touched */
+.touch-controls {
+  align-items: flex-end;
+}
+.sky-gestures {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch-controls .stick-zone {
+  z-index: 1;
+  width: 42%;
+  height: 62%;
+}
+.touch-controls .stick-base {
+  opacity: 0.25;
+}
+.touch-controls .stick-base.active {
+  opacity: 0.9;
+}
+.touch-controls .action-cluster {
+  position: relative;
+  z-index: 1;
+  margin-right: 34px;
+  gap: 10px;
+}
+.stick-right .action-cluster {
+  margin-right: 0;
+  margin-left: 34px;
+}
+.touch-controls .tbtn {
+  opacity: 0.32;
+  transition: opacity 0.15s;
+  background: rgba(4, 20, 24, 0.25);
+}
+.touch-controls.lit .tbtn,
+.touch-controls .tbtn.pressed {
+  opacity: 0.9;
+}
+.touch-controls .tbtn.boost,
+.touch-controls .tbtn.fire {
+  width: 72px;
+  height: 72px;
+}
+.touch-controls .tbtn.small {
+  width: 46px;
+  height: 46px;
+  font-size: 13px;
+}
+.touch-controls .tbtn.pill {
+  border-radius: 6px;
+  height: 30px;
+  width: 58px;
+  font-size: 11px;
+}
+.touch-controls .buttons.weapons {
+  gap: 8px;
+}
+.throttle-strip {
+  position: absolute;
+  z-index: 1;
+  right: max(4px, env(safe-area-inset-right));
+  top: 24%;
+  height: 46%;
+  width: 26px;
+  pointer-events: auto;
+  touch-action: none;
+  border: 1px solid rgba(159, 245, 208, 0.35);
+  background: rgba(4, 20, 24, 0.18);
+  opacity: 0.45;
+}
+.stick-right .throttle-strip {
+  right: auto;
+  left: max(4px, env(safe-area-inset-left));
+}
+.throttle-strip.active {
+  opacity: 0.95;
+}
+.strip-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(159, 245, 208, 0.45);
+}
+.throttle-strip span {
+  position: absolute;
+  bottom: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  color: var(--hud);
+}
+.more-btn {
+  position: absolute;
+  z-index: 2;
+  pointer-events: auto;
+  top: 8px;
+  right: calc(max(8px, env(safe-area-inset-right)) + 42px);
+  width: 34px;
+  height: 34px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--hud);
+  background: rgba(4, 20, 24, 0.35);
+  border: 1px solid var(--hud-dim);
+  opacity: 0.6;
+}
+.more-menu {
+  position: absolute;
+  z-index: 3;
+  pointer-events: auto;
+  top: 48px;
+  right: calc(max(8px, env(safe-area-inset-right)) + 42px);
+  display: grid;
+  gap: 6px;
+  width: 190px;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
+}
+.more-menu button {
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: left;
+  padding: 8px 10px;
+  color: var(--hud);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--panel-line);
+}
+.more-menu button.close {
+  text-align: center;
+  opacity: 0.7;
+}
+.more-menu p {
+  margin: 0;
+  font-size: 11px;
+  opacity: 0.8;
+}
+.touch-hint {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 6px 10px;
+  font-size: 11px;
+  text-align: center;
+  color: #fff;
+  background: rgba(4, 20, 24, 0.6);
+  pointer-events: none;
 }

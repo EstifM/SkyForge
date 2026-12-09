@@ -5,6 +5,7 @@ import { CombatOverlay } from '../ui/CombatOverlay';
 import { DebugOverlay } from '../ui/DebugOverlay';
 import { HUD } from '../ui/HUD';
 import { MobileControls } from '../ui/MobileControls';
+import { RotateHint } from '../ui/RotateHint';
 import { Notices } from '../ui/Notices';
 import { MissionPanel } from '../ui/MissionPanel';
 import { ObjectivePanel } from '../ui/ObjectivePanel';
@@ -61,6 +62,7 @@ export default function App() {
           <Banners />
           <Notices />
           {showTouch && !paused && <MobileControls />}
+          {showTouch && !result && !dogfightResult && !missionResult && <RotateHint />}
           {paused && !panel && !result && !dogfightResult && !missionResult && <PauseMenu />}
           {result && !panel && <ChallengeResult />}
           {dogfightResult && !panel && <DogfightResultScreen />}
